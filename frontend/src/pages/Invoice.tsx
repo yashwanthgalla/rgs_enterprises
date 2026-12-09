@@ -8,7 +8,6 @@ import {
   Pencil,
   Trash2,
   RefreshCw,
-  CheckCircle2,
   Building2,
   Sparkles,
   ChevronDown,
@@ -478,7 +477,7 @@ export const Invoice: React.FC = () => {
     };
   }, [editingId, formData, nextNumbersByState]);
 
-  const handleSaveInvoice = async (alsoDownloadPdf = false) => {
+  const handleSaveAndExportInvoice = async () => {
     if (!canEdit) {
       toast('Only Admins or Managers can create or modify invoices', 'error');
       return;
@@ -544,9 +543,7 @@ export const Invoice: React.FC = () => {
       }
 
       const savedInv = normalizeTaxInvoice(savedRaw);
-      if (alsoDownloadPdf) {
-        await downloadTaxInvoicePdf(savedInv);
-      }
+      await downloadTaxInvoicePdf(savedInv);
 
       setEditingId(null);
       setLineDescTouched(false);
@@ -1080,16 +1077,8 @@ export const Invoice: React.FC = () => {
               </Button>
             )}
             <Button
-              variant="secondary"
-              onClick={() => handleSaveInvoice(false)}
-              loading={saving}
-              icon={<CheckCircle2 className="w-4 h-4" aria-hidden="true" />}
-            >
-              {editingId ? 'Save Changes' : 'Save Invoice'}
-            </Button>
-            <Button
               variant="primary"
-              onClick={() => handleSaveInvoice(true)}
+              onClick={() => handleSaveAndExportInvoice()}
               loading={saving}
               icon={<Download className="w-4 h-4" aria-hidden="true" />}
             >
@@ -1274,7 +1263,7 @@ export const Invoice: React.FC = () => {
         }}
         primaryAction={{
           label: canEdit ? 'Save & Download PDF' : 'Download PDF',
-          onClick: () => (canEdit ? handleSaveInvoice(true) : downloadTaxInvoicePdf(draftInvoiceSnapshot)),
+          onClick: () => (canEdit ? handleSaveAndExportInvoice() : downloadTaxInvoicePdf(draftInvoiceSnapshot)),
           loading: saving,
           icon: <Download className="w-4 h-4" aria-hidden="true" />,
         }}

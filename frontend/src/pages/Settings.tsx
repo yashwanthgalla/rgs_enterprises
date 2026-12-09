@@ -242,11 +242,8 @@ export const Settings: React.FC = () => {
           </div>
           <div>
             <h2 className="text-[20px] leading-[28px] font-medium text-text">
-              Change Password via Email OTP
+              Change Password
             </h2>
-            <p className="text-[12px] leading-[16px] text-muted">
-              Verify your identity with a one-time code sent to your email. You will be asked to sign in again afterward.
-            </p>
           </div>
         </div>
 

@@ -176,17 +176,6 @@ export const GodownDetail: React.FC = () => {
             {godown.hubStatus || godown.status}
           </Badge>
         </div>
-
-        <div className="flex items-center gap-2 shrink-0">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => navigate('/finance/rent')}
-            icon={<IndianRupee className="w-3.5 h-3.5" />}
-          >
-            Finance Rent
-          </Button>
-        </div>
       </div>
 
       {/* Facility Header Cream Card */}

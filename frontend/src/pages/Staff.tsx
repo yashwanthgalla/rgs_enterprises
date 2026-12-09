@@ -225,9 +225,6 @@ export const StaffDirectory: React.FC = () => {
           <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
             Personnel &amp; <span className="font-normal">Directory</span>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            Supervisors, 24/7 security guards, maintenance crew, and payroll dispatches
-          </p>
         </div>
 
           {!isViewer && (

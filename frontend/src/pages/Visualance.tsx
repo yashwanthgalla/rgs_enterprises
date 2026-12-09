@@ -213,9 +213,6 @@ export const Visualance: React.FC = () => {
                   Surveillance
                 </Badge>
               </h1>
-              <p className="text-[14px] leading-[22px] text-muted mt-1">
-                Centralized CCTV surveillance monitoring, live feed access, NVR credentials, and camera configuration across all hubs
-              </p>
             </div>
           </div>
         </div>

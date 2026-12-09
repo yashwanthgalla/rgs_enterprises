@@ -49,19 +49,21 @@ export const AppShell: React.FC = () => {
           </Suspense>
         </main>
 
-        {/* Subtle Translucent Footer */}
-        <footer className="mt-auto px-4 sm:px-6 lg:px-10 py-3 max-w-[1320px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[12px] leading-[16px] text-muted">
-          <span className="truncate">
-            © {currentYear} RGS ENTERPRISES. All rights reserved.
-          </span>
-          <a
-            href="https://github.com/yashwanthgalla/rgs_enterprises"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-text hover:text-accent transition-colors duration-150 font-medium hover:underline lowercase"
-          >
-            github
-          </a>
+        {/* Fixed Bottom Footer */}
+        <footer className="sticky bottom-0 z-20 mt-auto w-full bg-surface/90 backdrop-blur-md border-t border-border-ink/20">
+          <div className="px-4 sm:px-6 lg:px-10 py-2.5 max-w-[1320px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[12px] leading-[16px] text-muted">
+            <span className="truncate">
+              © {currentYear} RGS ENTERPRISES. All rights reserved.
+            </span>
+            <a
+              href="https://github.com/yashwanthgalla/rgs_enterprises"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-text hover:text-accent transition-colors duration-150 font-medium hover:underline lowercase"
+            >
+              github
+            </a>
+          </div>
         </footer>
       </SidebarInset>
 

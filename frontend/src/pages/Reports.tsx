@@ -6,7 +6,6 @@ import {
   BarChart3,
   Download,
   Calendar,
-  FileSpreadsheet,
   CheckCircle2,
   Layers,
   AlertCircle,
@@ -160,9 +159,6 @@ export const Reports: React.FC = () => {
               Financial <span className="font-normal">Reports</span>
             </span>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            Standard enterprise profit &amp; loss statements, revenue ledgers, and template CSV exports
-          </p>
         </div>
 
         <div className="flex items-center gap-3 shrink-0">
@@ -271,19 +267,7 @@ export const Reports: React.FC = () => {
             <h2 className="text-[20px] leading-[28px] font-medium text-text">
               Hub Profit &amp; Loss Analysis ({selectedYear})
             </h2>
-            <p className="text-[13px] text-muted mt-0.5">
-              Live financial margins and Total Profit calculated from Total Revenue and Rent ledgers
-            </p>
           </div>
-
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => setIsExportModalOpen(true)}
-            icon={<FileSpreadsheet className="w-3.5 h-3.5" />}
-          >
-            Export Template Format
-          </Button>
         </div>
 
         <div className="overflow-x-auto rounded-lg border border-border-ink bg-surface-raised">

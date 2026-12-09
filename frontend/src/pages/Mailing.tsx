@@ -424,9 +424,6 @@ export const Mailing: React.FC = () => {
               Service Active
             </span>
           </div>
-          <p className="text-[14px] text-muted">
-            Official communications for <strong className="font-medium text-text">{user?.fullName || user?.username || 'Executive'}</strong>. Direct dispatch with file, photo &amp; folder attachments.
-          </p>
         </div>
 
         {/* Pill Tab Switcher: Compose / Preview */}

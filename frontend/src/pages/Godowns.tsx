@@ -769,9 +769,6 @@ export const Godowns: React.FC = () => {
               {godowns.length} Facilities
             </Badge>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            Manage physical hubs, tenancy contracts, infrastructure, licenses, and operations
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5 shrink-0">

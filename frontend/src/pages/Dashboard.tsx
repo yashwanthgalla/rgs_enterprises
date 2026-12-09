@@ -3,8 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
   Warehouse,
-  CheckCircle2,
-  Wrench,
   IndianRupee,
   Receipt,
   AlertTriangle,
@@ -624,11 +622,10 @@ export const Dashboard: React.FC = () => {
         </Card>
       )}
 
-      {/* Top Row: 5 Cream KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-4">
+      {/* Top Row: 4 Cream KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         {initialLoading ? (
           <>
-            <CardSkeleton />
             <CardSkeleton />
             <CardSkeleton />
             <CardSkeleton />
@@ -645,26 +642,15 @@ export const Dashboard: React.FC = () => {
               onClick={() => navigate('/hubs')}
             />
             <StatCard
-              title="Active Hubs"
-              value={portfolioMetrics.activeTotal}
-              subtitle={`${portfolioMetrics.occupiedCount} with active tenant`}
-              trend={{ value: `${portfolioMetrics.activeSharePct}% live`, isPositive: true }}
-              icon={CheckCircle2}
+              title="Total Revenue"
+              value={formatCurrency(stats?.monthlyTotalRevenue ?? 0)}
+              subtitle={`Net profit ${formatCurrency(
+                stats?.monthlyProfit ??
+                  (stats?.monthlyTotalRevenue ?? 0) - (stats?.monthlyRentTotal ?? 0)
+              )}`}
+              icon={TrendingUp}
               color="active"
-              onClick={() => navigate('/hubs')}
-            />
-            <StatCard
-              title="Maint / Yet to Live"
-              value={portfolioMetrics.maintOrYet}
-              subtitle={`${portfolioMetrics.maint} maint · ${portfolioMetrics.yetToLive} onboarding`}
-              trend={
-                portfolioMetrics.maintOrYet > 0
-                  ? { value: `${portfolioMetrics.maintOrYet} offline`, isPositive: false }
-                  : undefined
-              }
-              icon={Wrench}
-              color={portfolioMetrics.maintOrYet > 0 ? 'accent' : 'maint'}
-              onClick={() => navigate('/hubs')}
+              onClick={() => navigate(isAdmin ? '/finance/revenue' : '/hubs')}
             />
             <StatCard
               title="Active Monthly Rent"

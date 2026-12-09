@@ -39,7 +39,7 @@ export const DockBar: React.FC<DockBarProps> = ({
     <div
       className={twMerge(
         clsx(
-          sticky && 'sticky bottom-0 lg:bottom-4 z-30 mt-6',
+          sticky && 'sticky bottom-11 lg:bottom-12 z-30 mt-6',
           className
         )
       )}

@@ -318,9 +318,6 @@ export const Expenses: React.FC = () => {
               Facility <span className="font-normal">Information</span>
             </span>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            Search, filter, and configure facility electricity connections and WiFi networks across all hubs
-          </p>
         </div>
 
         <Button
@@ -618,9 +615,6 @@ export const Expenses: React.FC = () => {
                     <h3 className="text-[18px] leading-[26px] font-medium text-text">
                       WiFi &amp; Broadband Information by Hub
                     </h3>
-                    <p className="text-[12px] text-muted mt-0.5">
-                      Configure network providers, accounts, and plan details. Saved connections automatically sync to the Hub section.
-                    </p>
                   </div>
                 </div>
 

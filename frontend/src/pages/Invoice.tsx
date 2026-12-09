@@ -666,9 +666,6 @@ export const Invoice: React.FC = () => {
           <h1 className="text-[32px] leading-[38px] sm:text-[40px] sm:leading-[44px] font-light tracking-[-0.02em] text-text">
             Tax <span className="font-normal">Invoicing</span>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            State-specific Flipkart OSH billing with automated TG, KA, and AP invoice numbering and instant PDF export.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
@@ -720,9 +717,6 @@ export const Invoice: React.FC = () => {
                   {formData.invoiceNumber}
                 </Badge>
               </div>
-              <p className="text-[13px] leading-[18px] text-muted mt-0.5">
-                Switching state loads the respective Billed-To &amp; Vendor GSTIN/address structure and sets the next sequential number.
-              </p>
             </div>
           </div>
 
@@ -977,9 +971,6 @@ export const Invoice: React.FC = () => {
               <h3 className="text-[16px] leading-[24px] font-medium text-text">
                 Tax Calculation &amp; GST Totals
               </h3>
-              <p className="text-[12px] leading-[16px] text-muted">
-                Enter Pre-Tax Amount and CGST / SGST / IGST percentages, or fine-tune any GST / Rounded Total field directly.
-              </p>
             </div>
             <Button
               type="button"
@@ -1115,9 +1106,6 @@ export const Invoice: React.FC = () => {
             <h2 className="text-[20px] leading-[28px] font-medium text-text">
               Generated Tax Invoices
             </h2>
-            <p className="text-[13px] leading-[18px] text-muted">
-              Every saved invoice with automated state numbering, GST amounts, and one-click PDF export.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

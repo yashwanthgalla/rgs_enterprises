@@ -499,11 +499,6 @@ export const Finance: React.FC = () => {
               )}
             </span>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            {activeTab === 'REVENUE'
-              ? 'Manage annual Total Revenue statements and financial projections by Hub'
-              : 'Manage monthly Rent ledgers with auto-calculated TDS (10%) and GST (18%)'}
-          </p>
         </div>
 
         {/* Hub Selector & Action */}

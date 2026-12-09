@@ -145,9 +145,6 @@ export const Assets: React.FC = () => {
           <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
             Assets &amp; <span className="font-normal">Infrastructure</span>
           </h1>
-          <p className="text-[14px] leading-[22px] text-muted mt-1">
-            CCTV cameras, fire extinguishers, electrical equipment, IT, generators, and warranties
-          </p>
         </div>
 
         <Button

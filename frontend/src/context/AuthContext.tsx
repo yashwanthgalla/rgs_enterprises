@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { User, AuthResponse } from '../types';
+import { User } from '../types';
 import { authApi } from '../services/api';
 import { queryClient, clearQueryCache } from '../api/queryClient';
 import { bootstrapSessionData } from '../api/bootstrap';

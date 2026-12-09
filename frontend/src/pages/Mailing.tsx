@@ -135,7 +135,7 @@ export const Mailing: React.FC = () => {
       Link.configure({
         openOnClick: false,
         HTMLAttributes: {
-          class: 'text-[#0071E3] underline cursor-pointer',
+          class: 'text-brand underline cursor-pointer',
         },
       }),
       Placeholder.configure({
@@ -389,23 +389,23 @@ export const Mailing: React.FC = () => {
   if (!isSaiBabu) {
     return (
       <div className="min-h-[70vh] flex items-center justify-center p-4 animate-fadeIn">
-        <Card className="max-w-sm w-full p-8 text-center rounded-[20px] shadow-apple-lg border border-black/[0.08] dark:border-white/[0.08]">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-2xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shadow-apple-sm">
+        <Card className="max-w-sm w-full p-8 text-center">
+          <div className="w-14 h-14 mx-auto mb-4 rounded-pill bg-status-maint-bg text-status-maint flex items-center justify-center">
             <Lock className="w-7 h-7" />
           </div>
 
-          <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100 tracking-tight mb-2">
+          <h2 className="text-[22px] leading-[28px] font-normal text-text tracking-[-0.015em] mb-2">
             Available soon
           </h2>
 
-          <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-6">
+          <p className="text-[13px] text-muted leading-relaxed mb-6">
             This section is currently locked.
           </p>
 
           <Button
-            variant="outline"
+            variant="primary"
             onClick={() => navigate('/')}
-            className="w-full rounded-xl"
+            className="w-full"
             icon={<ArrowLeft className="w-4 h-4" />}
           >
             Return to Dashboard
@@ -448,31 +448,31 @@ export const Mailing: React.FC = () => {
       />
 
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-              Executive Mailing Terminal
+          <div className="flex flex-wrap items-center gap-3 mb-1">
+            <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
+              Executive <span className="font-normal">Mailing</span>
             </h1>
-            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+            <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-pill text-[12px] font-medium bg-dock text-dock-text">
+              <span className="w-2 h-2 rounded-full bg-status-active animate-pulse" />
               Service Active
             </span>
           </div>
-          <p className="text-xs text-gray-500 dark:text-gray-400">
-            Official communications for <strong>Sai Babu P</strong>. Direct dispatch with working file, photo & folder attachments.
+          <p className="text-[14px] text-muted">
+            Official communications for <strong className="font-medium text-text">Sai Babu P</strong>. Direct dispatch with file, photo &amp; folder attachments.
           </p>
         </div>
 
-        {/* Tab switcher: Compose / Preview */}
-        <div className="flex items-center gap-1 p-1 rounded-xl bg-black/[0.04] dark:bg-white/[0.06] self-start sm:self-auto">
+        {/* Pill Tab Switcher: Compose / Preview */}
+        <div className="flex items-center gap-2 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setActiveTab('compose')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 h-10 px-4 rounded-pill text-[13px] font-medium transition-all duration-150 active:scale-[0.97] ${
               activeTab === 'compose'
-                ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-apple-sm'
-                : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-100'
+                ? 'bg-brand text-brand-contrast shadow-sm'
+                : 'bg-surface-glass hover:bg-surface-raised text-text border border-border/60'
             }`}
           >
             <FileEdit className="w-3.5 h-3.5" />
@@ -481,16 +481,16 @@ export const Mailing: React.FC = () => {
           <button
             type="button"
             onClick={() => setActiveTab('preview')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+            className={`flex items-center gap-2 h-10 px-4 rounded-pill text-[13px] font-medium transition-all duration-150 active:scale-[0.97] ${
               activeTab === 'preview'
-                ? 'bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 shadow-apple-sm'
-                : 'text-gray-500 hover:text-gray-900 dark:hover:text-gray-100'
+                ? 'bg-brand text-brand-contrast shadow-sm'
+                : 'bg-surface-glass hover:bg-surface-raised text-text border border-border/60'
             }`}
           >
             <Eye className="w-3.5 h-3.5" />
             Live Preview
             {attachments.length > 0 && (
-              <span className="ml-1 px-1.5 py-0.2 bg-apple-accent text-white text-[10px] rounded-full">
+              <span className="ml-1 px-1.5 py-0.5 bg-badge text-badge-contrast text-[10px] font-semibold rounded-pill tabular-nums">
                 {attachments.length}
               </span>
             )}
@@ -499,32 +499,32 @@ export const Mailing: React.FC = () => {
       </div>
 
       {/* Main Container */}
-      <Card className="p-6 rounded-[20px] shadow-apple-sm border border-black/[0.06] dark:border-white/[0.08]">
+      <Card variant="form" padded>
         {activeTab === 'compose' ? (
           <form onSubmit={handleSend} className="space-y-4">
             {/* Sender Identity Card */}
-            <div className="p-3.5 rounded-2xl bg-apple-accent/5 border border-apple-accent/15 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs select-none">
+            <div className="p-4 rounded-lg bg-surface-raised border border-border/70 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs select-none">
                   SP
                 </div>
                 <div>
-                  <p className="text-xs font-semibold text-gray-900 dark:text-gray-100">
-                    Sai Babu P <span className="font-normal text-gray-500">‹nagayashwanthgalla@outlook.com›</span>
+                  <p className="text-[13px] font-medium text-text">
+                    Sai Babu P <span className="font-normal text-muted">‹nagayashwanthgalla@outlook.com›</span>
                   </p>
-                  <p className="text-[11px] text-gray-500">
+                  <p className="text-[12px] text-muted">
                     Managing Director • RGS Enterprises
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {isUrgent && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill text-[11px] font-medium bg-status-danger-bg text-status-danger">
                     URGENT
                   </span>
                 )}
                 {isConfidential && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-pill text-[11px] font-medium bg-status-maint-bg text-status-maint">
                     CONFIDENTIAL
                   </span>
                 )}
@@ -532,27 +532,26 @@ export const Mailing: React.FC = () => {
             </div>
 
             {/* Recipient Field + CC Toggle */}
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <div className="relative">
                 <Input
                   type="email"
                   placeholder="To: recipient@example.com"
                   value={to}
                   onChange={(e) => setTo(e.target.value)}
-                  className="pl-9 pr-14 font-medium"
+                  className="pl-10 pr-16 font-medium"
                   required
                 />
-                <Mail className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+                <Mail className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <button
                   type="button"
                   onClick={() => setShowCc(!showCc)}
-                  className="absolute right-3 top-2.5 text-xs font-semibold text-apple-accent hover:underline px-1 py-0.5"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-accent hover:underline px-1.5 py-0.5"
                 >
                   {showCc ? 'Hide CC' : 'CC'}
                 </button>
               </div>
 
-              {/* CC Field (expandable) */}
               {showCc && (
                 <div className="relative animate-fadeIn">
                   <Input
@@ -560,9 +559,9 @@ export const Mailing: React.FC = () => {
                     placeholder="Cc: manager@example.com, accountant@example.com"
                     value={cc}
                     onChange={(e) => setCc(e.target.value)}
-                    className="pl-9 text-xs"
+                    className="pl-10 text-xs"
                   />
-                  <Mail className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+                  <Mail className="w-3.5 h-3.5 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               )}
             </div>
@@ -573,109 +572,102 @@ export const Mailing: React.FC = () => {
                 placeholder="Subject"
                 value={subject}
                 onChange={(e) => setSubject(e.target.value)}
-                className="font-semibold text-sm"
+                className="font-medium text-sm"
                 required
               />
             </div>
 
-            {/* TipTap WYSIWYG Formatting Sub-Bar (Real Rich Text Controls) */}
+            {/* TipTap WYSIWYG Formatting Sub-Bar */}
             {showFormatting && editor && (
-              <div className="flex flex-wrap items-center gap-1 p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 animate-fadeIn">
-                {/* Bold */}
+              <div className="flex flex-wrap items-center gap-1 p-2 rounded-lg bg-surface-sunken border border-border/70 animate-fadeIn">
                 <button
                   type="button"
                   title="Bold (Ctrl+B)"
                   onClick={() => editor.chain().focus().toggleBold().run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('bold')
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <Bold className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Italic */}
                 <button
                   type="button"
                   title="Italic (Ctrl+I)"
                   onClick={() => editor.chain().focus().toggleItalic().run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('italic')
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <Italic className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Underline */}
                 <button
                   type="button"
                   title="Underline (Ctrl+U)"
                   onClick={() => editor.chain().focus().toggleUnderline().run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('underline')
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <UnderlineIcon className="w-3.5 h-3.5" />
                 </button>
 
-                <div className="w-[1px] h-4 bg-slate-300 dark:bg-slate-600 mx-1" />
+                <div className="w-px h-4 bg-border mx-1" />
 
-                {/* Heading */}
                 <button
                   type="button"
                   title="Heading"
                   onClick={() => editor.chain().focus().toggleHeading({ level: 3 }).run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('heading', { level: 3 })
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <Heading className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Bullet List */}
                 <button
                   type="button"
                   title="Bullet List"
                   onClick={() => editor.chain().focus().toggleBulletList().run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('bulletList')
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <List className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Numbered List */}
                 <button
                   type="button"
                   title="Numbered List"
                   onClick={() => editor.chain().focus().toggleOrderedList().run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('orderedList')
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <ListOrdered className="w-3.5 h-3.5" />
                 </button>
 
-                {/* Blockquote */}
                 <button
                   type="button"
                   title="Blockquote"
                   onClick={() => editor.chain().focus().toggleBlockquote().run()}
-                  className={`p-1.5 rounded-lg transition-colors ${
+                  className={`p-2 rounded-md transition-colors ${
                     editor.isActive('blockquote')
-                      ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent font-bold'
-                      : 'hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'
+                      ? 'bg-brand text-brand-contrast'
+                      : 'hover:bg-surface-raised text-text'
                   }`}
                 >
                   <Quote className="w-3.5 h-3.5" />
@@ -684,32 +676,29 @@ export const Mailing: React.FC = () => {
             )}
 
             {/* TipTap Rich Text Editor Container */}
-            <div className="relative rounded-xl border border-black/[0.08] dark:border-white/[0.08] bg-white dark:bg-gray-900 p-3.5 min-h-[220px] focus-within:ring-2 focus-within:ring-apple-accent/20 focus-within:border-apple-accent transition-all">
+            <div className="relative rounded-[16px] border border-border bg-surface-raised p-4 min-h-[220px] focus-within:ring-2 focus-within:ring-ring focus-within:border-brand transition-all">
               <EditorContent editor={editor} />
 
-              {/* Confidential Badge Indicator inside Compose */}
               {isConfidential && (
-                <div className="absolute top-2 right-3 pointer-events-none flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-400 text-[10px] font-bold uppercase tracking-wider">
+                <div className="absolute top-3 right-3 pointer-events-none flex items-center gap-1 px-2.5 py-0.5 rounded-pill bg-status-maint-bg text-status-maint text-[11px] font-medium uppercase tracking-wider">
                   <ShieldAlert className="w-3 h-3" /> Confidential
                 </div>
               )}
             </div>
 
-            {/* GMAIL-STYLE ACTION TOOLBAR (Matching user's toolbar) */}
-            <div className="relative flex items-center gap-1 py-1 px-2 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80">
-              {/* 1. Aa (Formatting) */}
+            {/* Action Toolbar */}
+            <div className="relative flex flex-wrap items-center gap-1.5 py-1.5 px-2.5 rounded-pill bg-surface-sunken border border-border/70">
               <button
                 type="button"
                 onClick={() => setShowFormatting(!showFormatting)}
-                className={`p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors ${
-                  showFormatting ? 'bg-slate-200 dark:bg-slate-700 text-apple-accent' : ''
+                className={`p-2 rounded-pill transition-colors ${
+                  showFormatting ? 'bg-brand text-brand-contrast' : 'text-muted hover:text-text hover:bg-surface-raised'
                 }`}
                 title="Formatting options (Aa)"
               >
-                <Type className="w-4 h-4 font-bold" />
+                <Type className="w-4 h-4" />
               </button>
 
-              {/* 2. Magic Wand (AI Polish / Smart Templates) */}
               <button
                 type="button"
                 onClick={() => {
@@ -717,35 +706,32 @@ export const Mailing: React.FC = () => {
                   setShowEmojiPicker(false);
                   setShowMoreMenu(false);
                 }}
-                className={`p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors ${
-                  showSmartTemplates ? 'bg-slate-200 dark:bg-slate-700 text-purple-600' : ''
+                className={`p-2 rounded-pill transition-colors ${
+                  showSmartTemplates ? 'bg-brand text-brand-contrast' : 'text-accent hover:bg-surface-raised'
                 }`}
                 title="Smart compose templates & AI tone polish"
               >
-                <Sparkles className="w-4 h-4 text-purple-600 dark:text-purple-400" />
+                <Sparkles className="w-4 h-4" />
               </button>
 
-              {/* 3. Paperclip (Attach Files) */}
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                className="p-2 rounded-pill text-muted hover:text-text hover:bg-surface-raised transition-colors"
                 title="Attach files (PDF, DOCX, XLSX, ZIP, etc.)"
               >
                 <Paperclip className="w-4 h-4" />
               </button>
 
-              {/* 4. Link (Insert Link) */}
               <button
                 type="button"
                 onClick={() => setShowLinkModal(true)}
-                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                className="p-2 rounded-pill text-muted hover:text-text hover:bg-surface-raised transition-colors"
                 title="Insert link"
               >
                 <Link2 className="w-4 h-4" />
               </button>
 
-              {/* 5. Emoji (Insert Emoji) */}
               <button
                 type="button"
                 onClick={() => {
@@ -753,35 +739,32 @@ export const Mailing: React.FC = () => {
                   setShowSmartTemplates(false);
                   setShowMoreMenu(false);
                 }}
-                className={`p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors ${
-                  showEmojiPicker ? 'bg-slate-200 dark:bg-slate-700 text-amber-500' : ''
+                className={`p-2 rounded-pill transition-colors ${
+                  showEmojiPicker ? 'bg-brand text-brand-contrast' : 'text-muted hover:text-text hover:bg-surface-raised'
                 }`}
                 title="Insert emoji"
               >
                 <Smile className="w-4 h-4" />
               </button>
 
-              {/* 6. Drive / Folder (Upload entire Folder) */}
               <button
                 type="button"
                 onClick={() => folderInputRef.current?.click()}
-                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors relative"
+                className="p-2 rounded-pill text-status-active hover:bg-surface-raised transition-colors relative"
                 title="Upload entire Folder (directory picker)"
               >
-                <FolderUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <FolderUp className="w-4 h-4" />
               </button>
 
-              {/* 7. Image / Picture (Upload pics) */}
               <button
                 type="button"
                 onClick={() => imageInputRef.current?.click()}
-                className="p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors"
+                className="p-2 rounded-pill text-status-pending hover:bg-surface-raised transition-colors"
                 title="Insert pictures / photos"
               >
-                <ImageIcon className="w-4 h-4 text-blue-600 dark:text-blue-400" />
+                <ImageIcon className="w-4 h-4" />
               </button>
 
-              {/* 8. Lock with Clock (Confidential Mode) */}
               <button
                 type="button"
                 onClick={() => {
@@ -792,15 +775,14 @@ export const Mailing: React.FC = () => {
                       : 'Confidential Mode Disabled.'
                   );
                 }}
-                className={`p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors ${
-                  isConfidential ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-600 font-bold' : ''
+                className={`p-2 rounded-pill transition-colors ${
+                  isConfidential ? 'bg-status-maint-bg text-status-maint' : 'text-muted hover:text-text hover:bg-surface-raised'
                 }`}
                 title={isConfidential ? 'Confidential mode ON' : 'Toggle confidential mode'}
               >
-                <Lock className={`w-4 h-4 ${isConfidential ? 'text-amber-600 dark:text-amber-400' : ''}`} />
+                <Lock className="w-4 h-4" />
               </button>
 
-              {/* 9. Pen / Signature (Executive Signature Toggle) */}
               <button
                 type="button"
                 onClick={() => {
@@ -811,15 +793,14 @@ export const Mailing: React.FC = () => {
                       : 'Executive signature disabled.'
                   );
                 }}
-                className={`p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors ${
-                  hasSignature ? 'bg-blue-100 dark:bg-blue-950/60 text-apple-accent font-bold' : ''
+                className={`p-2 rounded-pill transition-colors ${
+                  hasSignature ? 'bg-accent-soft text-accent' : 'text-muted hover:text-text hover:bg-surface-raised'
                 }`}
                 title={hasSignature ? 'Signature attached' : 'Attach executive signature'}
               >
-                <PenTool className={`w-4 h-4 ${hasSignature ? 'text-apple-accent' : ''}`} />
+                <PenTool className="w-4 h-4" />
               </button>
 
-              {/* 10. More Options */}
               <button
                 type="button"
                 onClick={() => {
@@ -827,8 +808,8 @@ export const Mailing: React.FC = () => {
                   setShowSmartTemplates(false);
                   setShowEmojiPicker(false);
                 }}
-                className={`p-2 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors ml-auto ${
-                  showMoreMenu ? 'bg-slate-200 dark:bg-slate-700' : ''
+                className={`p-2 rounded-pill transition-colors ml-auto ${
+                  showMoreMenu ? 'bg-brand text-brand-contrast' : 'text-muted hover:text-text hover:bg-surface-raised'
                 }`}
                 title="More options"
               >
@@ -837,13 +818,13 @@ export const Mailing: React.FC = () => {
 
               {/* Dropdown 1: Emoji Picker */}
               {showEmojiPicker && (
-                <div className="absolute left-28 bottom-12 z-30 p-2 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 grid grid-cols-8 gap-1.5 animate-fadeIn">
+                <div className="absolute left-28 bottom-14 z-30 p-2.5 rounded-lg bg-surface-raised shadow-pop border border-border grid grid-cols-8 gap-1.5 animate-fadeIn">
                   {EMOJI_LIST.map((emoji) => (
                     <button
                       key={emoji}
                       type="button"
                       onClick={() => insertEmoji(emoji)}
-                      className="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-700 flex items-center justify-center text-lg"
+                      className="w-8 h-8 rounded-pill hover:bg-surface-sunken flex items-center justify-center text-lg"
                     >
                       {emoji}
                     </button>
@@ -851,10 +832,10 @@ export const Mailing: React.FC = () => {
                 </div>
               )}
 
-              {/* Dropdown 2: Smart Compose & AI Tone Polish */}
+              {/* Dropdown 2: Smart Compose */}
               {showSmartTemplates && (
-                <div className="absolute left-10 bottom-12 z-30 w-72 p-2 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 space-y-1 animate-fadeIn">
-                  <p className="px-2 py-1 text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="absolute left-10 bottom-14 z-30 w-72 p-2.5 rounded-lg bg-surface-raised shadow-pop border border-border space-y-1 animate-fadeIn">
+                  <p className="px-2.5 py-1 text-[11px] font-medium text-muted uppercase tracking-wider">
                     Executive Templates:
                   </p>
                   {SMART_TEMPLATES.map((tmpl) => (
@@ -862,7 +843,7 @@ export const Mailing: React.FC = () => {
                       key={tmpl.title}
                       type="button"
                       onClick={() => applySmartTemplate(tmpl)}
-                      className="w-full text-left px-2.5 py-1.5 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-apple-accent/10 hover:text-apple-accent transition-colors"
+                      className="w-full text-left px-3 py-2 rounded-[12px] text-[13px] font-medium text-text hover:bg-accent-soft hover:text-accent transition-colors"
                     >
                       {tmpl.title}
                     </button>
@@ -872,17 +853,17 @@ export const Mailing: React.FC = () => {
 
               {/* Dropdown 3: More Options Menu */}
               {showMoreMenu && (
-                <div className="absolute right-2 bottom-12 z-30 w-56 p-1.5 rounded-xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200 dark:border-slate-700 space-y-1 animate-fadeIn text-xs">
+                <div className="absolute right-2 bottom-14 z-30 w-56 p-2 rounded-lg bg-surface-raised shadow-pop border border-border space-y-1 animate-fadeIn text-[13px]">
                   <button
                     type="button"
                     onClick={() => {
                       setIsUrgent(!isUrgent);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    className="w-full text-left px-3 py-2 rounded-[12px] flex items-center justify-between text-text hover:bg-surface-sunken"
                   >
                     <span>High Priority (Urgent)</span>
-                    {isUrgent && <Check className="w-3.5 h-3.5 text-red-600" />}
+                    {isUrgent && <Check className="w-3.5 h-3.5 text-status-danger" />}
                   </button>
                   <button
                     type="button"
@@ -890,18 +871,18 @@ export const Mailing: React.FC = () => {
                       setShowCc(!showCc);
                       setShowMoreMenu(false);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg flex items-center justify-between text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
+                    className="w-full text-left px-3 py-2 rounded-[12px] flex items-center justify-between text-text hover:bg-surface-sunken"
                   >
                     <span>{showCc ? 'Hide CC field' : 'Show CC field'}</span>
                   </button>
-                  <div className="border-t border-slate-200 dark:border-slate-700 my-1" />
+                  <div className="border-t border-border/70 my-1" />
                   <button
                     type="button"
                     onClick={() => {
                       handleClear();
                       setShowMoreMenu(false);
                     }}
-                    className="w-full text-left px-2.5 py-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 flex items-center gap-1.5"
+                    className="w-full text-left px-3 py-2 rounded-[12px] text-status-danger hover:bg-status-danger-bg flex items-center gap-1.5 font-medium"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                     Discard draft
@@ -912,38 +893,36 @@ export const Mailing: React.FC = () => {
 
             {/* Insert Link Inline Popover Modal */}
             {showLinkModal && (
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 space-y-2 animate-fadeIn">
+              <div className="p-4 rounded-lg bg-surface-raised border border-border space-y-3 animate-fadeIn">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                  <span className="text-[13px] font-medium text-text">
                     Insert Hyperlink
                   </span>
                   <button
                     type="button"
                     onClick={() => setShowLinkModal(false)}
-                    className="text-slate-400 hover:text-slate-600"
+                    className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   <Input
                     placeholder="Link Text (e.g. Godown Portal)"
                     value={linkText}
                     onChange={(e) => setLinkText(e.target.value)}
-                    className="text-xs"
                   />
                   <Input
                     placeholder="URL (e.g. https://...)"
                     value={linkUrl}
                     onChange={(e) => setLinkUrl(e.target.value)}
-                    className="text-xs"
                   />
                 </div>
                 <div className="flex justify-end gap-2 pt-1">
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => setShowLinkModal(false)}
                   >
                     Cancel
@@ -957,21 +936,21 @@ export const Mailing: React.FC = () => {
 
             {/* UPLOADED PICTURES PREVIEW GALLERY */}
             {imageAttachments.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-[13px] font-medium text-text">
                   <span className="flex items-center gap-1.5">
-                    <ImageIcon className="w-3.5 h-3.5 text-blue-600" />
+                    <ImageIcon className="w-4 h-4 text-status-pending" />
                     Uploaded Pictures ({imageAttachments.length}):
                   </span>
-                  <span className="text-[11px] font-normal text-slate-400">
+                  <span className="text-[12px] font-normal text-muted">
                     Will be attached in high quality
                   </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2">
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2.5">
                   {imageAttachments.map((img) => (
                     <div
                       key={img.id}
-                      className="group relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 aspect-square shadow-sm"
+                      className="group relative rounded-lg overflow-hidden border border-border bg-surface-raised aspect-square shadow-sm"
                     >
                       <img
                         src={img.previewUrl}
@@ -982,13 +961,13 @@ export const Mailing: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => removeAttachment(img.id)}
-                          className="w-6 h-6 rounded-full bg-red-600 text-white flex items-center justify-center hover:scale-110 transition-transform shadow-md"
+                          className="w-7 h-7 rounded-pill bg-status-danger text-accent-contrast flex items-center justify-center hover:scale-110 transition-transform shadow-sm"
                           title="Remove picture"
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
                       </div>
-                      <div className="absolute bottom-0 inset-x-0 p-1 bg-gradient-to-t from-black/80 to-transparent text-[10px] text-white truncate">
+                      <div className="absolute bottom-0 inset-x-0 p-1.5 bg-gradient-to-t from-black/80 to-transparent text-[10px] text-white truncate">
                         {img.name}
                       </div>
                     </div>
@@ -999,13 +978,13 @@ export const Mailing: React.FC = () => {
 
             {/* UPLOADED FILES & FOLDERS LIST */}
             {documentAttachments.length > 0 && (
-              <div className="space-y-1.5 pt-1">
-                <div className="flex items-center justify-between text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <div className="space-y-2 pt-1">
+                <div className="flex items-center justify-between text-[13px] font-medium text-text">
                   <span className="flex items-center gap-1.5">
-                    <Paperclip className="w-3.5 h-3.5 text-slate-500" />
-                    Attached Files & Folders ({documentAttachments.length}):
+                    <Paperclip className="w-4 h-4 text-muted" />
+                    Attached Files &amp; Folders ({documentAttachments.length}):
                   </span>
-                  <span className="text-[11px] font-normal text-slate-400">
+                  <span className="text-[12px] font-normal text-muted tabular-nums">
                     Total: {formatSize(totalAttachmentSize)}
                   </span>
                 </div>
@@ -1013,21 +992,21 @@ export const Mailing: React.FC = () => {
                   {documentAttachments.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200"
+                      className="flex items-center gap-2 pl-3 pr-2 py-1.5 rounded-pill bg-surface-raised border border-border text-[12px] text-text"
                     >
                       {item.folderName ? (
-                        <FolderUp className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <FolderUp className="w-3.5 h-3.5 text-status-active shrink-0" />
                       ) : (
-                        <FileText className="w-3.5 h-3.5 text-apple-accent shrink-0" />
+                        <FileText className="w-3.5 h-3.5 text-accent shrink-0" />
                       )}
                       <span className="max-w-[180px] truncate font-medium" title={item.name}>
                         {item.name}
                       </span>
-                      <span className="text-[10px] text-slate-400">({formatSize(item.size)})</span>
+                      <span className="text-[11px] text-muted tabular-nums">({formatSize(item.size)})</span>
                       <button
                         type="button"
                         onClick={() => removeAttachment(item.id)}
-                        className="p-1 rounded-md text-slate-400 hover:text-red-500 hover:bg-slate-200 dark:hover:bg-slate-700"
+                        className="w-5 h-5 rounded-pill inline-flex items-center justify-center text-muted hover:text-status-danger hover:bg-status-danger-bg"
                         title="Remove file"
                       >
                         <X className="w-3 h-3" />
@@ -1039,10 +1018,10 @@ export const Mailing: React.FC = () => {
             )}
 
             {/* Action Buttons */}
-            <div className="flex items-center justify-between pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-border/70">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={handleClear}
                 disabled={isSending}
                 icon={<RotateCcw className="w-3.5 h-3.5" />}
@@ -1050,10 +1029,10 @@ export const Mailing: React.FC = () => {
                 Clear Form
               </Button>
 
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-2.5">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => setActiveTab('preview')}
                   disabled={!subject && !message}
                   icon={<Eye className="w-3.5 h-3.5" />}
@@ -1064,7 +1043,6 @@ export const Mailing: React.FC = () => {
                   type="submit"
                   loading={isSending}
                   icon={<Send className="w-4 h-4" />}
-                  className="rounded-xl shadow-apple-sm"
                 >
                   {isSending ? 'Dispatching…' : 'Send Email'}
                 </Button>
@@ -1074,18 +1052,17 @@ export const Mailing: React.FC = () => {
         ) : (
           /* Live Executive Preview */
           <div className="space-y-6">
-            <div className="p-6 sm:p-8 rounded-2xl bg-white dark:bg-gray-900 border border-black/[0.08] dark:border-white/[0.08] max-w-xl mx-auto shadow-sm font-sans">
-              {/* Header */}
-              <div className="border-b-2 border-apple-accent pb-3 mb-4 flex items-center justify-between">
+            <div className="p-6 sm:p-8 rounded-xl bg-surface-raised border border-border/70 max-w-xl mx-auto shadow-card">
+              <div className="border-b-2 border-accent pb-3.5 mb-4 flex items-center justify-between">
                 <div>
-                  <span className="px-2.5 py-1 bg-apple-accent text-white font-bold text-xs rounded-lg tracking-tight">
+                  <span className="px-3 py-1 bg-dock text-dock-text font-medium text-xs rounded-pill tracking-tight inline-block">
                     RGS ENTERPRISES
                   </span>
-                  <p className="text-[10px] text-gray-400 mt-1 uppercase tracking-wider font-semibold">
+                  <p className="text-[11px] text-muted mt-1.5 uppercase tracking-wider font-medium">
                     Official Executive Communication
                   </p>
                 </div>
-                <div className="text-right text-[11px] text-gray-400">
+                <div className="text-right text-[12px] text-muted tabular-nums">
                   {new Date().toLocaleDateString('en-IN', {
                     day: 'numeric',
                     month: 'short',
@@ -1094,59 +1071,55 @@ export const Mailing: React.FC = () => {
                 </div>
               </div>
 
-              {/* Confidential Badge in Preview */}
               {isConfidential && (
-                <div className="mb-4 p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-center">
-                  <p className="text-[11px] font-bold text-red-700 dark:text-red-300 tracking-wider uppercase">
-                    🔒 Privileged & Strictly Confidential Communication
+                <div className="mb-4 p-2.5 rounded-lg bg-status-danger-bg border border-status-danger/25 text-center">
+                  <p className="text-[11px] font-medium text-status-danger tracking-wider uppercase">
+                    Privileged &amp; Strictly Confidential Communication
                   </p>
                 </div>
               )}
 
-              {/* Meta */}
-              <div className="space-y-1 mb-4 text-xs text-gray-600 dark:text-gray-400">
+              <div className="space-y-1.5 mb-5 text-[13px] text-muted">
                 <p>
-                  <strong>To:</strong>{' '}
-                  {to || <span className="italic text-gray-400">(Recipient email)</span>}
+                  <strong className="text-text font-medium">To:</strong>{' '}
+                  {to || <span className="italic text-faint">(Recipient email)</span>}
                 </p>
                 {cc && (
                   <p>
-                    <strong>Cc:</strong> {cc}
+                    <strong className="text-text font-medium">Cc:</strong> {cc}
                   </p>
                 )}
                 <p>
-                  <strong>From:</strong> Sai Babu P &lt;nagayashwanthgalla@outlook.com&gt;
+                  <strong className="text-text font-medium">From:</strong> Sai Babu P &lt;nagayashwanthgalla@outlook.com&gt;
                 </p>
                 <p className="flex items-center gap-2">
-                  <strong>Subject:</strong>{' '}
-                  <span className="font-semibold">{subject || <span className="italic text-gray-400 font-normal">(No subject)</span>}</span>
+                  <strong className="text-text font-medium">Subject:</strong>{' '}
+                  <span className="font-medium text-text">{subject || <span className="italic text-faint font-normal">(No subject)</span>}</span>
                   {isUrgent && (
-                    <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-red-100 text-red-700">
+                    <span className="px-2 py-0.5 rounded-pill text-[10px] font-medium bg-status-danger-bg text-status-danger">
                       URGENT
                     </span>
                   )}
                 </p>
               </div>
 
-              {/* Message Rendered as Real HTML */}
               <div
-                className="text-xs text-gray-700 dark:text-gray-300 leading-relaxed min-h-[120px] mb-6 prose dark:prose-invert max-w-none [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-[#0071E3] [&_blockquote]:pl-3 [&_blockquote]:italic [&_strong]:font-bold [&_u]:underline"
+                className="text-[14px] text-text leading-relaxed min-h-[120px] mb-6 prose dark:prose-invert max-w-none [&_p]:mb-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_blockquote]:border-l-2 [&_blockquote]:border-accent [&_blockquote]:pl-3 [&_blockquote]:italic [&_strong]:font-semibold [&_u]:underline"
                 dangerouslySetInnerHTML={{
-                  __html: message || '<p class="italic text-gray-400">Message content appears here...</p>',
+                  __html: message || '<p class="italic text-faint">Message content appears here...</p>',
                 }}
               />
 
-              {/* Attached Pictures in Preview */}
               {imageAttachments.length > 0 && (
-                <div className="mb-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700">
-                  <p className="text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-2">
+                <div className="mb-4 p-3.5 rounded-lg bg-surface border border-border/70">
+                  <p className="text-[12px] font-medium text-text mb-2">
                     Attached Pictures ({imageAttachments.length}):
                   </p>
                   <div className="grid grid-cols-3 gap-2">
                     {imageAttachments.map((img) => (
                       <div
                         key={img.id}
-                        className="rounded-lg overflow-hidden border border-gray-200 dark:border-gray-700 aspect-video"
+                        className="rounded-md overflow-hidden border border-border aspect-video"
                       >
                         <img
                           src={img.previewUrl}
@@ -1159,13 +1132,12 @@ export const Mailing: React.FC = () => {
                 </div>
               )}
 
-              {/* Attached Files & Folders in Preview */}
               {documentAttachments.length > 0 && (
-                <div className="mb-4 p-3 rounded-xl bg-gray-50 dark:bg-gray-800/50 border border-gray-200 dark:border-gray-700 text-xs">
-                  <p className="text-[11px] font-bold text-gray-600 dark:text-gray-300 mb-1">
+                <div className="mb-4 p-3.5 rounded-lg bg-surface border border-border/70 text-[12px]">
+                  <p className="font-medium text-text mb-1">
                     Attached Documents ({documentAttachments.length}):
                   </p>
-                  <ul className="list-disc list-inside space-y-0.5 text-[11px] text-gray-500">
+                  <ul className="list-disc list-inside space-y-0.5 text-muted">
                     {documentAttachments.map((doc) => (
                       <li key={doc.id}>
                         {doc.name} ({formatSize(doc.size)})
@@ -1175,25 +1147,24 @@ export const Mailing: React.FC = () => {
                 </div>
               )}
 
-              {/* Executive Signature in Preview (Logo beside Name) */}
               {hasSignature && (
                 <>
-                  <hr className="border-t border-black/[0.06] dark:border-white/[0.08] my-4" />
+                  <hr className="border-t border-border/70 my-4" />
                   <div className="flex items-center gap-3">
-                    <div className="w-11 h-11 rounded-xl overflow-hidden border border-black/[0.08] dark:border-white/[0.08] bg-white p-1 shadow-apple-sm flex items-center justify-center shrink-0">
+                    <div className="w-11 h-11 rounded-lg overflow-hidden border border-border bg-surface-raised p-1 flex items-center justify-center shrink-0">
                       <img
                         src="/2.jpeg"
                         alt="RGS Enterprises Logo"
                         className="w-full h-full object-contain"
                       />
                     </div>
-                    <div className="text-xs text-gray-500 space-y-0.5">
-                      <p className="font-bold text-gray-900 dark:text-gray-100 text-sm">Sai Babu P</p>
-                      <p className="text-[11px] font-semibold text-apple-accent">
+                    <div className="text-[12px] text-muted space-y-0.5">
+                      <p className="font-medium text-text text-[14px]">Sai Babu P</p>
+                      <p className="text-[12px] font-medium text-accent">
                         Managing Director • RGS Enterprises
                       </p>
-                      <p className="text-[10px] text-gray-400">
-                        Warehouse & Facility Management Operations
+                      <p className="text-[11px] text-muted">
+                        Warehouse &amp; Facility Management Operations
                       </p>
                     </div>
                   </div>
@@ -1204,7 +1175,7 @@ export const Mailing: React.FC = () => {
             <div className="flex justify-between items-center pt-2">
               <Button
                 type="button"
-                variant="outline"
+                variant="secondary"
                 onClick={() => setActiveTab('compose')}
                 icon={<ArrowLeft className="w-3.5 h-3.5" />}
               >

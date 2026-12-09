@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { queryKeys } from '../api/queryKeys';
@@ -8,16 +8,11 @@ import {
   ArrowLeft,
   Warehouse,
   MapPin,
-  Square,
   IndianRupee,
-  ReceiptText,
   Users,
   Wrench,
   Phone,
   Calendar,
-  CheckCircle2,
-  Clock,
-  ShieldCheck,
   Building,
   ExternalLink,
   Wifi,
@@ -42,7 +37,6 @@ import {
   assetApi,
   employeeApi,
 } from '../services/api';
-import { Godown, Asset, Staff } from '../types';
 
 export const GodownDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -145,7 +139,7 @@ export const GodownDetail: React.FC = () => {
     <div className="space-y-6 animate-fadeIn">
       {/* Top Bar with Back Button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <Button
             variant="ghost"
             size="sm"
@@ -154,12 +148,12 @@ export const GodownDetail: React.FC = () => {
           >
             All Hubs
           </Button>
-          <div className="h-4 w-px bg-black/10 dark:bg-white/10" />
-          <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+          <div className="h-5 w-px bg-border hidden sm:block" />
+          <h1 className="text-[28px] leading-[34px] font-light tracking-[-0.015em] text-text">
             {godown.erpName || godown.name}
           </h1>
           {godown.code && (
-            <Badge variant="accent" size="sm" className="font-mono font-bold tracking-wider">
+            <Badge variant="dock" size="sm" className="font-mono tracking-wider">
               {godown.code}
             </Badge>
           )}
@@ -169,11 +163,12 @@ export const GodownDetail: React.FC = () => {
             </Badge>
           )}
           <Badge
+            dot
             variant={
               godown.hubStatus === 'ACTIVE' || godown.status === 'ACTIVE'
-                ? 'success'
+                ? 'active'
                 : godown.hubStatus === 'UNDER_MAINTENANCE' || godown.status === 'MAINTENANCE'
-                ? 'warning'
+                ? 'maint'
                 : 'neutral'
             }
             size="sm"
@@ -182,9 +177,9 @@ export const GodownDetail: React.FC = () => {
           </Badge>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => navigate('/finance/rent')}
             icon={<IndianRupee className="w-3.5 h-3.5" />}
@@ -194,40 +189,40 @@ export const GodownDetail: React.FC = () => {
         </div>
       </div>
 
-      {/* Facility Header Card */}
-      <Card className="p-6">
+      {/* Facility Header Cream Card */}
+      <Card padded>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
           <div>
-            <span className="text-xs text-gray-400 uppercase font-semibold">Hub Facility</span>
-            <p className="text-base font-bold text-gray-900 dark:text-gray-100 mt-1 flex items-center gap-2">
-              <Warehouse className="w-4 h-4 text-apple-accent shrink-0" />
+            <span className="text-[12px] text-muted uppercase tracking-wider font-medium">Hub Facility</span>
+            <p className="text-[16px] font-medium text-text mt-1.5 flex items-center gap-2">
+              <Warehouse className="w-4 h-4 text-accent shrink-0" />
               <span className="truncate">{godown.erpName || godown.name}</span>
             </p>
-            <p className="text-xs text-gray-400 mt-1 truncate">
+            <p className="text-[12px] text-muted mt-1 truncate">
               {godown.locationAddress || godown.address || godown.location}
             </p>
           </div>
 
           <div>
-            <span className="text-xs text-gray-400 uppercase font-semibold">Total Capacity</span>
-            <p className="text-lg font-bold text-gray-900 dark:text-gray-100 mt-1">
+            <span className="text-[12px] text-muted uppercase tracking-wider font-medium">Total Capacity</span>
+            <p className="text-[22px] leading-[28px] font-light text-text tabular-nums mt-1">
               {(godown.totalCapacity || godown.capacitySqFt || 0).toLocaleString('en-IN')}
-              <span className="text-xs font-normal text-gray-400 ml-1">sq.ft</span>
+              <span className="text-[12px] font-normal text-muted ml-1">sq.ft</span>
             </p>
             {godown.hubModel && (
-              <span className="inline-block mt-1 text-[11px] font-semibold text-apple-accent bg-apple-accent/10 px-2 py-0.5 rounded-md">
+              <span className="inline-block mt-1.5 text-[11px] font-medium text-accent bg-accent-soft px-2.5 py-0.5 rounded-pill">
                 Model: {godown.hubModel}
               </span>
             )}
           </div>
 
           <div>
-            <span className="text-xs text-gray-400 uppercase font-semibold">Current Tenant</span>
-            <p className="text-base font-bold text-gray-900 dark:text-gray-100 mt-1">
-              {godown.currentTenant || <span className="italic text-gray-400 font-normal">Vacant</span>}
+            <span className="text-[12px] text-muted uppercase tracking-wider font-medium">Current Tenant</span>
+            <p className="text-[16px] font-medium text-text mt-1.5">
+              {godown.currentTenant || <span className="italic text-faint font-normal">Vacant</span>}
             </p>
             {godown.hubPocName && (
-              <p className="text-xs text-gray-400 mt-1 flex items-center gap-1 truncate">
+              <p className="text-[12px] text-muted mt-1 flex items-center gap-1 truncate">
                 <UserCheck className="w-3.5 h-3.5 shrink-0" />
                 <span>POC: {godown.hubPocName} {godown.hubPocContact ? `(${godown.hubPocContact})` : ''}</span>
               </p>
@@ -235,17 +230,17 @@ export const GodownDetail: React.FC = () => {
           </div>
 
           <div>
-            <span className="text-xs text-gray-400 uppercase font-semibold">Monthly Rent</span>
-            <p className="text-xl font-extrabold text-gray-900 dark:text-gray-100 mt-1">
+            <span className="text-[12px] text-muted uppercase tracking-wider font-medium">Monthly Rent</span>
+            <p className="text-[24px] leading-[30px] font-light text-text tabular-nums mt-1">
               {formatCurrency(godown.monthlyRent || 0)}
-              <span className="text-xs font-normal text-gray-400"> / mo</span>
+              <span className="text-[12px] font-normal text-muted"> / mo</span>
             </p>
             {godown.googleLocation && (
               <a
                 href={godown.googleLocation}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-apple-accent hover:underline mt-1.5"
+                className="inline-flex items-center gap-1 text-[12px] font-medium text-accent hover:underline mt-1.5"
               >
                 <MapPin className="w-3.5 h-3.5" />
                 <span>Open Google Location</span>
@@ -256,8 +251,8 @@ export const GodownDetail: React.FC = () => {
         </div>
       </Card>
 
-      {/* Tab Navigation */}
-      <div className="flex border-b border-black/[0.08] dark:border-white/[0.08] gap-6 text-sm font-medium overflow-x-auto">
+      {/* Pill Tab Navigation */}
+      <div className="flex flex-wrap items-center gap-2">
         {[
           { key: 'overview', label: 'Overview', icon: Warehouse },
           { key: 'assets', label: `Equipment (${assets.length})`, icon: Wrench },
@@ -268,14 +263,15 @@ export const GodownDetail: React.FC = () => {
           return (
             <button
               key={tab.key}
+              type="button"
               onClick={() => setActiveTab(tab.key as any)}
-              className={`pb-3 flex items-center gap-2 border-b-2 font-semibold transition-all whitespace-nowrap ${
+              className={`h-10 px-4 rounded-pill inline-flex items-center gap-2 text-[13px] font-medium transition-all duration-150 ease-out active:scale-[0.97] whitespace-nowrap ${
                 isActive
-                  ? 'border-apple-accent text-apple-accent'
-                  : 'border-transparent text-gray-500 hover:text-gray-900 dark:hover:text-gray-100'
+                  ? 'bg-brand text-brand-contrast shadow-sm'
+                  : 'bg-surface-glass hover:bg-surface-raised text-text border border-border/60'
               }`}
             >
-              <Icon className="w-4 h-4" />
+              <Icon className="w-4 h-4" aria-hidden="true" />
               <span>{tab.label}</span>
             </button>
           );
@@ -288,59 +284,59 @@ export const GodownDetail: React.FC = () => {
           {/* Row 1: Hub Info, Lease & Operations, Financial Information */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Section 1: Hub Information */}
-            <Card className="p-6">
-              <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                <Building className="w-4 h-4 text-apple-accent" />
+            <Card padded>
+              <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                <Building className="w-4 h-4 text-accent" />
                 <span>Hub Information</span>
               </h3>
-              <div className="space-y-2.5 text-xs">
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">ERP Name:</span>
-                  <span className="font-semibold text-gray-800 dark:text-gray-200">{godown.erpName || godown.name}</span>
+              <div className="space-y-2.5 text-[13px]">
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">ERP Name:</span>
+                  <span className="font-medium text-text">{godown.erpName || godown.name}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Hub Model:</span>
-                  <span className="font-medium">{godown.hubModel || 'N/A'}</span>
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">Hub Model:</span>
+                  <span className="font-medium text-text">{godown.hubModel || 'N/A'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Hub Status:</span>
-                  <Badge variant={godown.hubStatus === 'ACTIVE' || godown.status === 'ACTIVE' ? 'success' : 'neutral'} size="sm">
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">Hub Status:</span>
+                  <Badge variant={godown.hubStatus === 'ACTIVE' || godown.status === 'ACTIVE' ? 'active' : 'neutral'} size="sm">
                     {godown.hubStatus || godown.status}
                   </Badge>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Total Capacity:</span>
-                  <span className="font-medium">{(godown.totalCapacity || godown.capacitySqFt || 0).toLocaleString('en-IN')} sq.ft</span>
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">Total Capacity:</span>
+                  <span className="font-medium text-text tabular-nums">{(godown.totalCapacity || godown.capacitySqFt || 0).toLocaleString('en-IN')} sq.ft</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Current Tenant:</span>
-                  <span className="font-semibold text-apple-accent">{godown.currentTenant || 'N/A'}</span>
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">Current Tenant:</span>
+                  <span className="font-medium text-accent">{godown.currentTenant || 'N/A'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Hub POC Name:</span>
-                  <span className="font-medium">{godown.hubPocName || 'N/A'}</span>
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">Hub POC Name:</span>
+                  <span className="font-medium text-text">{godown.hubPocName || 'N/A'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Hub POC Contact:</span>
-                  <span className="font-medium">{godown.hubPocContact || 'N/A'}</span>
+                <div className="flex justify-between py-1.5 border-b border-border/60">
+                  <span className="text-muted">Hub POC Contact:</span>
+                  <span className="font-medium text-text tabular-nums">{godown.hubPocContact || 'N/A'}</span>
                 </div>
                 {godown.googleLocation && (
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Google Location:</span>
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Google Location:</span>
                     <a
                       href={godown.googleLocation}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-apple-accent hover:underline flex items-center gap-1 font-medium"
+                      className="text-accent hover:underline flex items-center gap-1 font-medium"
                     >
                       <span>View Map</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
                 )}
-                <div className="pt-1">
-                  <span className="text-gray-400 block mb-1">Location Address:</span>
-                  <p className="text-gray-700 dark:text-gray-300 leading-relaxed bg-black/[0.02] dark:bg-white/[0.02] p-2 rounded-xl">
+                <div className="pt-2">
+                  <span className="text-muted block mb-1.5">Location Address:</span>
+                  <p className="text-text leading-relaxed bg-surface-raised border border-border/60 p-3 rounded-lg">
                     {godown.locationAddress || godown.address || 'N/A'}
                   </p>
                 </div>
@@ -350,23 +346,23 @@ export const GodownDetail: React.FC = () => {
             {/* Section 2 & 3: Lease & Operations Information */}
             <div className="space-y-6">
               {/* Lease Information */}
-              <Card className="p-6">
-                <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                  <Calendar className="w-4 h-4 text-indigo-500" />
+              <Card padded>
+                <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                  <Calendar className="w-4 h-4 text-accent" />
                   <span>Lease Information</span>
                 </h3>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Lease Start Date:</span>
-                    <span className="font-medium">{godown.leaseStartDate || 'N/A'}</span>
+                <div className="space-y-2.5 text-[13px]">
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Lease Start Date:</span>
+                    <span className="font-medium text-text tabular-nums">{godown.leaseStartDate || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Lease End Date:</span>
-                    <span className="font-medium">{godown.leaseEndDate || 'N/A'}</span>
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Lease End Date:</span>
+                    <span className="font-medium text-text tabular-nums">{godown.leaseEndDate || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Total Duration:</span>
-                    <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Total Duration:</span>
+                    <span className="font-medium text-accent tabular-nums">
                       {godown.leaseDurationMonths ? `${godown.leaseDurationMonths} Months` : 'N/A'}
                     </span>
                   </div>
@@ -374,49 +370,49 @@ export const GodownDetail: React.FC = () => {
               </Card>
 
               {/* Operations Information */}
-              <Card className="p-6">
-                <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                  <UserCheck className="w-4 h-4 text-emerald-500" />
+              <Card padded>
+                <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                  <UserCheck className="w-4 h-4 text-status-active" />
                   <span>Operations Information</span>
                 </h3>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Operations POC:</span>
-                    <span className="font-medium">{godown.operationsPocName || godown.opsPocName || 'N/A'}</span>
+                <div className="space-y-2.5 text-[13px]">
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Operations POC:</span>
+                    <span className="font-medium text-text">{godown.operationsPocName || godown.opsPocName || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">POC Mobile:</span>
-                    <span className="font-medium">{godown.operationsPocMobile || godown.opsPocMobile || 'N/A'}</span>
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">POC Mobile:</span>
+                    <span className="font-medium text-text tabular-nums">{godown.operationsPocMobile || godown.opsPocMobile || 'N/A'}</span>
                   </div>
                 </div>
               </Card>
             </div>
 
             {/* Section 8: Financial Information */}
-            <Card className="p-6">
-              <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                <IndianRupee className="w-4 h-4 text-emerald-600" />
+            <Card padded>
+              <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                <IndianRupee className="w-4 h-4 text-accent" aria-hidden="true" />
                 <span>Financial Information</span>
               </h3>
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.06]">
-                  <span className="text-gray-400 block text-[11px]">Monthly Rent</span>
-                  <span className="text-lg font-extrabold text-gray-900 dark:text-gray-100">
+              <div className="space-y-3 text-[13px]">
+                <Card variant="nested" className="p-3.5">
+                  <span className="text-muted block text-[12px]">Monthly Rent</span>
+                  <span className="text-[22px] leading-[28px] font-normal text-text tabular-nums mt-0.5 block">
                     {formatCurrency(godown.monthlyRent || 0)}
                   </span>
-                </div>
-                <div className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.06]">
-                  <span className="text-gray-400 block text-[11px]">Total Setup Cost</span>
-                  <span className="text-base font-bold text-gray-800 dark:text-gray-200">
+                </Card>
+                <Card variant="nested" className="p-3.5">
+                  <span className="text-muted block text-[12px]">Total Setup Cost</span>
+                  <span className="text-[18px] leading-[24px] font-medium text-text tabular-nums mt-0.5 block">
                     {formatCurrency(godown.totalSetupCost || 0)}
                   </span>
-                </div>
-                <div className="p-3 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.06]">
-                  <span className="text-gray-400 block text-[11px]">Refundable Advance (Deposit)</span>
-                  <span className="text-base font-bold text-gray-800 dark:text-gray-200">
+                </Card>
+                <Card variant="nested" className="p-3.5">
+                  <span className="text-muted block text-[12px]">Refundable Advance (Deposit)</span>
+                  <span className="text-[18px] leading-[24px] font-medium text-text tabular-nums mt-0.5 block">
                     {formatCurrency(godown.refundableAdvance || godown.securityAdvance || 0)}
                   </span>
-                </div>
+                </Card>
               </div>
             </Card>
           </div>
@@ -424,26 +420,24 @@ export const GodownDetail: React.FC = () => {
           {/* Row 2: CCTV Credentials, Licences, Electricity & Lease Contact */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
             {/* Section 5: CCTV Details */}
-            <Card className="p-6">
-              <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                <Video className="w-4 h-4 text-blue-500" />
+            <Card padded>
+              <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                <Video className="w-4 h-4 text-accent" aria-hidden="true" />
                 <span>CCTV Access Details</span>
               </h3>
-              <div className="space-y-3 text-xs">
-                <div className="flex justify-between items-center py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                  <span className="text-gray-400">Username:</span>
-                  <span className="font-mono font-semibold">{godown.cctvUsername || 'N/A'}</span>
+              <div className="space-y-3 text-[13px]">
+                <div className="flex justify-between items-center py-1.5 border-b border-border/60">
+                  <span className="text-muted">Username:</span>
+                  <span className="font-mono font-medium text-text">{godown.cctvUsername || 'N/A'}</span>
                 </div>
-                <div className="py-1 border-b border-black/[0.04] dark:border-white/[0.04] space-y-1">
+                <div className="py-1.5 border-b border-border/60 space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-gray-400 block">Password:</span>
+                    <span className="text-muted block">Password:</span>
                     {!isAdmin && (
-                      <span className="text-[9px] px-1.5 py-0.5 font-semibold text-amber-700 bg-amber-100 dark:bg-amber-900/30 dark:text-amber-300 rounded">
-                        Admin Only
-                      </span>
+                      <Badge variant="maint" size="sm">Admin Only</Badge>
                     )}
                   </div>
-                  <div className="flex items-center justify-between bg-black/[0.03] dark:bg-white/[0.04] px-2.5 py-1.5 rounded-xl font-mono">
+                  <div className="flex items-center justify-between bg-surface-raised border border-border/60 px-3 py-2 rounded-[14px] font-mono text-[13px]">
                     <span>
                       {showCctvPassword
                         ? revealedCctvPassword || godown.cctvPassword || 'None'
@@ -454,7 +448,7 @@ export const GodownDetail: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handlePasswordAction('view')}
-                          className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                          className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
                           title={
                             !isAdmin
                               ? 'Protected: Only Administrators can view passwords'
@@ -466,7 +460,7 @@ export const GodownDetail: React.FC = () => {
                           {!isAdmin ? (
                             <EyeOff className="w-3.5 h-3.5 opacity-50" />
                           ) : showCctvPassword ? (
-                            <EyeOff className="w-3.5 h-3.5 text-[#0071E3]" />
+                            <EyeOff className="w-3.5 h-3.5 text-brand" />
                           ) : (
                             <Eye className="w-3.5 h-3.5" />
                           )}
@@ -474,117 +468,113 @@ export const GodownDetail: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handlePasswordAction('copy')}
-                          className="p-1 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+                          className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
                           title={
                             !isAdmin
                               ? 'Protected: Only Administrators can copy passwords'
                               : 'Verify Admin Password to Copy'
                           }
                         >
-                          {copiedCctv ? <Check className="w-3.5 h-3.5 text-apple-success" /> : <Copy className="w-3.5 h-3.5" />}
+                          {copiedCctv ? <Check className="w-3.5 h-3.5 text-status-active" /> : <Copy className="w-3.5 h-3.5" />}
                         </button>
                       </div>
                     )}
                   </div>
                 </div>
                 <div className="py-1">
-                  <span className="text-gray-400 block mb-1">Access URL / IP:</span>
+                  <span className="text-muted block mb-1">Access URL / IP:</span>
                   {godown.cctvAccessUrl ? (
                     <a
                       href={godown.cctvAccessUrl.startsWith('http') ? godown.cctvAccessUrl : `http://${godown.cctvAccessUrl}`}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-apple-accent hover:underline flex items-center gap-1 break-all font-mono text-[11px]"
+                      className="text-accent hover:underline flex items-center gap-1 break-all font-mono text-[12px]"
                     >
                       <span className="truncate">{godown.cctvAccessUrl}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   ) : (
-                    <span className="text-gray-400 italic">N/A</span>
+                    <span className="text-faint italic">N/A</span>
                   )}
                 </div>
               </div>
             </Card>
 
             {/* Section 6 & 7: Licences & Compliance */}
-            <Card className="p-6">
-              <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                <FileCheck2 className="w-4 h-4 text-purple-500" />
+            <Card padded>
+              <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                <FileCheck2 className="w-4 h-4 text-accent" />
                 <span>Licences & Compliance</span>
               </h3>
-              <div className="space-y-4 text-xs">
-                {/* Labour Licence */}
-                <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.06] space-y-1.5">
+              <div className="space-y-3.5 text-[13px]">
+                <Card variant="nested" className="p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-800 dark:text-gray-200">Labour Licence</span>
-                    <Badge variant={godown.hasLabourLicence ? 'success' : 'neutral'} size="sm">
+                    <span className="font-medium text-text">Labour Licence</span>
+                    <Badge variant={godown.hasLabourLicence ? 'active' : 'neutral'} size="sm">
                       {godown.hasLabourLicence ? 'Available' : 'Not Available'}
                     </Badge>
                   </div>
                   {godown.hasLabourLicence && (
-                    <div className="text-[11px] text-gray-500 pt-1 flex justify-between border-t border-black/[0.04] dark:border-white/[0.04]">
+                    <div className="text-[12px] text-muted pt-1.5 flex justify-between border-t border-border/60 tabular-nums">
                       <span>Valid: {godown.labourLicenceStartDate || 'N/A'}</span>
-                      <span className="font-medium text-apple-accent">Exp: {godown.labourLicenceExpiryDate || 'N/A'}</span>
+                      <span className="font-medium text-accent">Exp: {godown.labourLicenceExpiryDate || 'N/A'}</span>
                     </div>
                   )}
-                </div>
+                </Card>
 
-                {/* Trade Licence */}
-                <div className="p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.04] dark:border-white/[0.06] space-y-1.5">
+                <Card variant="nested" className="p-3.5 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-gray-800 dark:text-gray-200">Trade Licence</span>
-                    <Badge variant={godown.hasTradeLicence ? 'success' : 'neutral'} size="sm">
+                    <span className="font-medium text-text">Trade Licence</span>
+                    <Badge variant={godown.hasTradeLicence ? 'active' : 'neutral'} size="sm">
                       {godown.hasTradeLicence ? 'Available' : 'Not Available'}
                     </Badge>
                   </div>
                   {godown.hasTradeLicence && (
-                    <div className="text-[11px] text-gray-500 pt-1 flex justify-between border-t border-black/[0.04] dark:border-white/[0.04]">
+                    <div className="text-[12px] text-muted pt-1.5 flex justify-between border-t border-border/60 tabular-nums">
                       <span>Valid: {godown.tradeLicenceStartDate || 'N/A'}</span>
-                      <span className="font-medium text-apple-accent">Exp: {godown.tradeLicenceExpiryDate || 'N/A'}</span>
+                      <span className="font-medium text-accent">Exp: {godown.tradeLicenceExpiryDate || 'N/A'}</span>
                     </div>
                   )}
-                </div>
+                </Card>
               </div>
             </Card>
 
             {/* Section 9 & 10: Electricity & Lease Contact */}
             <div className="space-y-6">
-              {/* Electricity */}
-              <Card className="p-6">
-                <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                  <Zap className="w-4 h-4 text-amber-500" />
+              <Card padded>
+                <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                  <Zap className="w-4 h-4 text-status-maint" />
                   <span>Electricity Information</span>
                 </h3>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Provider:</span>
-                    <span className="font-medium">{godown.electricityProvider || 'N/A'}</span>
+                <div className="space-y-2.5 text-[13px]">
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Provider:</span>
+                    <span className="font-medium text-text">{godown.electricityProvider || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Service Number:</span>
-                    <span className="font-mono font-medium">{godown.electricityServiceNumber || 'N/A'}</span>
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Service Number:</span>
+                    <span className="font-mono font-medium text-text">{godown.electricityServiceNumber || 'N/A'}</span>
                   </div>
                 </div>
               </Card>
 
-              {/* Lease Contact & Owner */}
-              <Card className="p-6">
-                <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-                  <Phone className="w-4 h-4 text-rose-500" />
+              <Card padded>
+                <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+                  <Phone className="w-4 h-4 text-accent" />
                   <span>Lease Contact & Owner</span>
                 </h3>
-                <div className="space-y-2.5 text-xs">
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Contact Person:</span>
-                    <span className="font-medium">{godown.leaseContactName || 'N/A'}</span>
+                <div className="space-y-2.5 text-[13px]">
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Contact Person:</span>
+                    <span className="font-medium text-text">{godown.leaseContactName || 'N/A'}</span>
                   </div>
-                  <div className="flex justify-between py-1 border-b border-black/[0.04] dark:border-white/[0.04]">
-                    <span className="text-gray-400">Contact Mobile:</span>
-                    <span className="font-medium">{godown.leaseContactMobile || 'N/A'}</span>
+                  <div className="flex justify-between py-1.5 border-b border-border/60">
+                    <span className="text-muted">Contact Mobile:</span>
+                    <span className="font-medium text-text tabular-nums">{godown.leaseContactMobile || 'N/A'}</span>
                   </div>
-                  <div className="pt-1">
-                    <span className="text-gray-400 block mb-1">Owner Address:</span>
-                    <p className="text-gray-700 dark:text-gray-300 bg-black/[0.02] dark:bg-white/[0.02] p-2 rounded-xl">
+                  <div className="pt-2">
+                    <span className="text-muted block mb-1.5">Owner Address:</span>
+                    <p className="text-text bg-surface-raised border border-border/60 p-3 rounded-lg">
                       {godown.ownerAddress || 'N/A'}
                     </p>
                   </div>
@@ -593,55 +583,56 @@ export const GodownDetail: React.FC = () => {
             </div>
           </div>
 
-          {/* Row 3: Broadband Details (Dynamic Connections) */}
-          <Card className="p-6">
-            <h3 className="font-bold text-sm mb-4 flex items-center gap-2 text-gray-900 dark:text-gray-100">
-              <Wifi className="w-4 h-4 text-cyan-500" />
+          {/* Row 3: Broadband Details */}
+          <Card padded>
+            <h3 className="text-[18px] leading-[26px] font-medium mb-4 flex items-center gap-2 text-text">
+              <Wifi className="w-4 h-4 text-status-pending" />
               <span>Broadband Connections ({Array.isArray(godown.broadbandDetails) ? godown.broadbandDetails.length : 0})</span>
             </h3>
 
             {!Array.isArray(godown.broadbandDetails) || godown.broadbandDetails.length === 0 ? (
-              <div className="py-6 text-center text-xs text-gray-400">
+              <div className="py-6 text-center text-[13px] text-muted">
                 No broadband connections configured for this facility.
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {godown.broadbandDetails.map((bb, idx) => (
-                  <div
+                  <Card
                     key={idx}
-                    className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.08] space-y-2 text-xs"
+                    variant="nested"
+                    className="p-4 space-y-2.5 text-[13px]"
                   >
-                    <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2">
-                      <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                        <Wifi className="w-3.5 h-3.5 text-cyan-500" />
+                    <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                      <span className="font-medium text-text flex items-center gap-1.5">
+                        <Wifi className="w-3.5 h-3.5 text-status-pending" />
                         {bb.networkProvider || `Connection #${idx + 1}`}
                       </span>
-                      <Badge variant="accent" size="sm">Line #{idx + 1}</Badge>
+                      <Badge variant="dock" size="sm">Line #{idx + 1}</Badge>
                     </div>
 
-                    <div className="space-y-1.5 pt-1 text-[11px]">
+                    <div className="space-y-1.5 pt-1 text-[12px]">
                       <div className="flex justify-between">
-                        <span className="text-gray-400">Account No:</span>
-                        <span className="font-mono font-medium">{bb.accountNumber || 'N/A'}</span>
+                        <span className="text-muted">Account No:</span>
+                        <span className="font-mono font-medium text-text">{bb.accountNumber || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-gray-400">Registered Mobile:</span>
-                        <span className="font-medium">{bb.registeredMobileNumber || bb.registeredMobile || 'N/A'}</span>
+                        <span className="text-muted">Registered Mobile:</span>
+                        <span className="font-medium text-text tabular-nums">{bb.registeredMobileNumber || bb.registeredMobile || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-gray-400">User ID:</span>
-                        <span className="font-mono">{bb.userId || 'N/A'}</span>
+                        <span className="text-muted">User ID:</span>
+                        <span className="font-mono text-text">{bb.userId || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-gray-400">Plan End Date:</span>
-                        <span className="font-medium text-apple-accent">{bb.currentPlanEndDate || 'N/A'}</span>
+                        <span className="text-muted">Plan End Date:</span>
+                        <span className="font-medium text-accent tabular-nums">{bb.currentPlanEndDate || 'N/A'}</span>
                       </div>
                       <div className="flex justify-between">
-                        <span className="text-gray-400">Service Contact:</span>
-                        <span className="font-medium">{bb.serviceContactNumber || 'N/A'}</span>
+                        <span className="text-muted">Service Contact:</span>
+                        <span className="font-medium text-text tabular-nums">{bb.serviceContactNumber || 'N/A'}</span>
                       </div>
                     </div>
-                  </div>
+                  </Card>
                 ))}
               </div>
             )}
@@ -650,25 +641,25 @@ export const GodownDetail: React.FC = () => {
       )}
 
       {activeTab === 'assets' && (
-        <Card className="p-6">
-          <h3 className="font-semibold text-sm mb-4">Equipment & Assets Registered</h3>
+        <Card padded>
+          <h3 className="text-[18px] leading-[26px] font-medium mb-4 text-text">Equipment & Assets Registered</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {assets.length === 0 ? (
-              <div className="col-span-full py-8 text-center text-xs text-gray-400">
+              <div className="col-span-full py-8 text-center text-[13px] text-muted">
                 No equipment registered for this godown.
               </div>
             ) : (
               assets.map((a) => (
-                <div key={a.id} className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-gray-900 dark:text-gray-100">{a.name}</span>
-                    <Badge variant={a.status === 'OPERATIONAL' ? 'success' : 'warning'} size="sm">
+                <Card key={a.id} variant="nested" className="p-4 text-[13px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-[14px] text-text truncate">{a.name}</span>
+                    <Badge dot variant={a.status === 'OPERATIONAL' ? 'active' : 'maint'} size="sm">
                       {a.status}
                     </Badge>
                   </div>
-                  <p className="text-gray-400 mt-1">Category: {a.category}</p>
-                  {a.serialNumber && <p className="text-gray-400">S/N: {a.serialNumber}</p>}
-                </div>
+                  <p className="text-muted mt-1.5">Category: {a.category}</p>
+                  {a.serialNumber && <p className="text-muted font-mono text-[12px] mt-0.5">S/N: {a.serialNumber}</p>}
+                </Card>
               ))
             )}
           </div>
@@ -676,26 +667,26 @@ export const GodownDetail: React.FC = () => {
       )}
 
       {activeTab === 'staff' && (
-        <Card className="p-6">
-          <h3 className="font-semibold text-sm mb-4">Assigned Personnel</h3>
+        <Card padded>
+          <h3 className="text-[18px] leading-[26px] font-medium mb-4 text-text">Assigned Personnel</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {staffList.length === 0 ? (
-              <div className="col-span-full py-8 text-center text-xs text-gray-400">
+              <div className="col-span-full py-8 text-center text-[13px] text-muted">
                 No staff members currently assigned to this godown.
               </div>
             ) : (
               staffList.map((s) => (
-                <div key={s.id} className="p-4 rounded-xl border border-black/[0.06] dark:border-white/[0.08] text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-sm text-gray-900 dark:text-gray-100">{s.fullName}</span>
-                    <Badge variant={s.status === 'ACTIVE' ? 'success' : 'neutral'} size="sm">
+                <Card key={s.id} variant="nested" className="p-4 text-[13px]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium text-[14px] text-text truncate">{s.fullName}</span>
+                    <Badge dot variant={s.status === 'ACTIVE' ? 'active' : 'neutral'} size="sm">
                       {s.status}
                     </Badge>
                   </div>
-                  <p className="text-gray-400 mt-1">Designation: {s.role}</p>
-                  <p className="text-gray-400">Phone: {s.phoneNumber}</p>
-                  <p className="font-medium mt-1">Salary: {formatCurrency(s.monthlySalary)}</p>
-                </div>
+                  <p className="text-muted mt-1.5">Designation: {s.role}</p>
+                  <p className="text-muted tabular-nums">Phone: {s.phoneNumber}</p>
+                  <p className="font-medium text-text tabular-nums mt-1.5">Salary: {formatCurrency(s.monthlySalary)}</p>
+                </Card>
               ))
             )}
           </div>

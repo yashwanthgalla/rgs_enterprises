@@ -2,7 +2,7 @@ from rest_framework import serializers
 from .models import (
     AppUser, Godown, RentEntry, Asset, Employee,
     SalaryPayment, Expense, AppSettings,
-    HubBroadband, FinanceTotalRevenue, FinanceRent
+    HubBroadband, FinanceTotalRevenue, FinanceRent, TaxInvoice
 )
 from .crypto import encrypt_password, decrypt_password
 
@@ -303,4 +303,67 @@ class AppSettingsSerializer(serializers.ModelSerializer):
     class Meta:
         model = AppSettings
         fields = ['id', 'companyName', 'logoUrl', 'currencySymbol', 'contactEmail', 'contactPhone', 'updatedAt']
+
+
+class TaxInvoiceSerializer(serializers.ModelSerializer):
+    hubId = serializers.IntegerField(source='hub_id', required=False, allow_null=True)
+    hubName = serializers.CharField(source='hub_name')
+    state = serializers.CharField()
+    stateCode = serializers.CharField(source='state_code')
+    invoicePrefix = serializers.CharField(source='invoice_prefix')
+    sequenceNumber = serializers.IntegerField(source='sequence_number')
+    invoiceNumber = serializers.CharField(source='invoice_number')
+    billingMonth = serializers.CharField(source='billing_month')
+    billingPeriod = serializers.CharField(source='billing_period')
+    billDate = serializers.DateField(source='bill_date')
+    invoiceFor = serializers.CharField(source='invoice_for', required=False, default='OSH')
+    lineDescription = serializers.CharField(source='line_description')
+    notes = serializers.CharField(required=False, allow_null=True, allow_blank=True)
+    hsnCode = serializers.CharField(source='hsn_code', required=False, default='998599')
+
+    billedToName = serializers.CharField(source='billed_to_name', required=False, default='Flipkart India Private Limited')
+    billedToAddress = serializers.CharField(source='billed_to_address')
+    billedToState = serializers.CharField(source='billed_to_state')
+    billedToPincode = serializers.CharField(source='billed_to_pincode')
+    billedToGstin = serializers.CharField(source='billed_to_gstin')
+
+    vendorName = serializers.CharField(source='vendor_name', required=False, default='RGS Enterprises')
+    vendorAddress = serializers.CharField(source='vendor_address')
+    vendorState = serializers.CharField(source='vendor_state')
+    vendorPincode = serializers.CharField(source='vendor_pincode')
+    vendorGstin = serializers.CharField(source='vendor_gstin')
+
+    amountBeforeTax = serializers.DecimalField(source='amount_before_tax', max_digits=14, decimal_places=2, required=False, default=0)
+    cgstPercent = serializers.DecimalField(source='cgst_percent', max_digits=5, decimal_places=2, required=False, default=9)
+    cgstAmount = serializers.DecimalField(source='cgst_amount', max_digits=14, decimal_places=2, required=False, default=0)
+    sgstPercent = serializers.DecimalField(source='sgst_percent', max_digits=5, decimal_places=2, required=False, default=9)
+    sgstAmount = serializers.DecimalField(source='sgst_amount', max_digits=14, decimal_places=2, required=False, default=0)
+    igstPercent = serializers.DecimalField(source='igst_percent', max_digits=5, decimal_places=2, required=False, default=0)
+    igstAmount = serializers.DecimalField(source='igst_amount', max_digits=14, decimal_places=2, required=False, default=0)
+    totalGstAmount = serializers.DecimalField(source='total_gst_amount', max_digits=14, decimal_places=2, required=False, default=0)
+    totalAmountAfterTax = serializers.DecimalField(source='total_amount_after_tax', max_digits=14, decimal_places=2, required=False, default=0)
+    grandTotalRounded = serializers.DecimalField(source='grand_total_rounded', max_digits=14, decimal_places=2, required=False, default=0)
+
+    panNumber = serializers.CharField(source='pan_number', required=False, default='FLAPS7309C')
+    bankName = serializers.CharField(source='bank_name', required=False, default='CANARA BANK')
+    bankAccount = serializers.CharField(source='bank_account', required=False, default='120042240312')
+    ifscCode = serializers.CharField(source='ifsc_code', required=False, default='CNRB0008642')
+    status = serializers.CharField(required=False, default='GENERATED')
+
+    createdAt = serializers.DateTimeField(source='created_at', read_only=True)
+    updatedAt = serializers.DateTimeField(source='updated_at', read_only=True)
+
+    class Meta:
+        model = TaxInvoice
+        fields = [
+            'id', 'hubId', 'hubName', 'state', 'stateCode', 'invoicePrefix',
+            'sequenceNumber', 'invoiceNumber', 'billingMonth', 'billingPeriod',
+            'billDate', 'invoiceFor', 'lineDescription', 'notes', 'hsnCode',
+            'billedToName', 'billedToAddress', 'billedToState', 'billedToPincode', 'billedToGstin',
+            'vendorName', 'vendorAddress', 'vendorState', 'vendorPincode', 'vendorGstin',
+            'amountBeforeTax', 'cgstPercent', 'cgstAmount', 'sgstPercent', 'sgstAmount',
+            'igstPercent', 'igstAmount', 'totalGstAmount', 'totalAmountAfterTax', 'grandTotalRounded',
+            'panNumber', 'bankName', 'bankAccount', 'ifscCode', 'status', 'createdAt', 'updatedAt'
+        ]
+
 

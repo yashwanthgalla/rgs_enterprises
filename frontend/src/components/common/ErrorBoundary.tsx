@@ -32,25 +32,25 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen w-full flex items-center justify-center p-6 bg-apple-bg dark:bg-apple-darkBg text-gray-900 dark:text-gray-100">
-          <div className="max-w-md w-full p-8 rounded-3xl glass-panel shadow-apple-lg text-center flex flex-col items-center">
-            <div className="w-14 h-14 rounded-2xl bg-apple-danger/10 text-apple-danger flex items-center justify-center mb-4">
-              <AlertTriangle className="w-7 h-7" />
+        <div className="min-h-screen w-full flex items-center justify-center p-6 text-text">
+          <div className="max-w-md w-full p-8 rounded-xl bg-surface shadow-pop text-center flex flex-col items-center">
+            <div className="w-14 h-14 rounded-pill bg-status-danger-bg text-status-danger flex items-center justify-center mb-4">
+              <AlertTriangle className="w-7 h-7" aria-hidden="true" />
             </div>
-            <h2 className="text-xl font-bold tracking-tight mb-2">
+            <h2 className="text-[24px] leading-[32px] font-normal tracking-[-0.015em] text-text mb-2">
               Something went wrong
             </h2>
-            <p className="text-sm text-gray-500 dark:text-gray-400 mb-6">
+            <p className="text-[14px] leading-[22px] text-muted mb-6">
               An unexpected display error occurred. Please refresh the page to restore your session.
             </p>
             {this.state.error?.message && (
-              <div className="w-full text-left p-3 mb-6 bg-black/5 dark:bg-white/5 rounded-xl text-xs font-mono text-gray-600 dark:text-gray-300 overflow-x-auto">
+              <div className="w-full text-left p-3.5 mb-6 bg-surface-raised border border-border rounded-lg text-[12px] font-mono text-muted overflow-x-auto">
                 {this.state.error.message}
               </div>
             )}
             <Button
               onClick={this.handleReload}
-              icon={<RefreshCw className="w-4 h-4" />}
+              icon={<RefreshCw className="w-4 h-4" aria-hidden="true" />}
               className="w-full"
             >
               Reload Page
@@ -63,4 +63,3 @@ export class ErrorBoundary extends Component<Props, State> {
     return this.props.children;
   }
 }
-

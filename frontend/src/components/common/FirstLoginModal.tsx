@@ -74,13 +74,16 @@ export const FirstLoginModal: React.FC = () => {
     return displayName.slice(0, 2).toUpperCase();
   }, [displayName]);
 
-  // Sync state if user loads after mount
+  // Sync state once if user loads after mount
+  const hasSyncedUserRef = useRef(false);
   useEffect(() => {
-    if (!username && (user?.fullName || user?.username)) {
-      setUsername(user.fullName || user.username);
+    if (hasSyncedUserRef.current || !user) return;
+    hasSyncedUserRef.current = true;
+    if (user.fullName || user.username) {
+      setUsername((prev) => prev || user.fullName || user.username);
     }
-    if (!email && user?.email) {
-      setEmail(user.email);
+    if (user.email) {
+      setEmail((prev) => prev || user.email);
     }
   }, [user]);
 
@@ -261,37 +264,37 @@ export const FirstLoginModal: React.FC = () => {
       aria-modal="true"
       aria-labelledby="setup-modal-title"
       aria-describedby="setup-modal-desc"
-      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-slate-900/50 dark:bg-black/70 backdrop-blur-md animate-fadeIn"
+      className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/70 backdrop-blur-sm animate-fadeIn duration-220"
     >
-      {/* Modal Container: Max 460px on desktop, full-screen sheet on mobile (<480px) */}
-      <div className="w-full h-full sm:h-auto sm:max-w-[460px] bg-white dark:bg-slate-900 sm:rounded-[16px] shadow-2xl border-0 sm:border border-slate-200/80 dark:border-slate-800 flex flex-col justify-between overflow-y-auto max-sm:p-6 p-8 transition-all duration-200 motion-reduce:transition-none">
+      {/* Modal Container: 100% solid opaque */}
+      <div className="w-full h-full sm:h-auto sm:max-w-[480px] bg-surface-raised opacity-100 sm:rounded-modal shadow-pop border border-border flex flex-col justify-between overflow-y-auto max-sm:p-6 p-8 transition-all duration-220 motion-reduce:transition-none">
         <div>
           {/* 1. Header */}
-          <div className="mb-4">
+          <div className="mb-5">
             <h1
               id="setup-modal-title"
-              className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100"
+              className="text-[28px] leading-[36px] font-light tracking-[-0.015em] text-text"
             >
-              Set up your account
+              Set up your <span className="font-normal">account</span>
             </h1>
             <p
               id="setup-modal-desc"
-              className="text-xs text-slate-500 dark:text-slate-400 mt-1"
+              className="text-[13px] leading-[18px] text-muted mt-1"
             >
               Choose a username and password.
             </p>
           </div>
 
-          {/* 2. Welcome Row: Circular initials avatar + welcome message (compact, single line) */}
-          <div className="flex items-center gap-2.5 py-2.5 px-3 mb-5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/60 dark:border-slate-700/60">
+          {/* 2. Welcome Row */}
+          <div className="flex items-center gap-3 py-3 px-4 mb-5 rounded-lg bg-surface-raised border border-border/70">
             <div
-              className="w-8 h-8 rounded-full bg-[#0A74E6]/10 dark:bg-[#0A74E6]/25 text-[#0A74E6] dark:text-[#3894ff] font-semibold text-xs flex items-center justify-center shrink-0 select-none"
+              className="w-9 h-9 rounded-pill bg-brand text-brand-contrast font-medium text-xs flex items-center justify-center shrink-0 select-none"
               aria-hidden="true"
             >
               {initials}
             </div>
-            <p className="text-xs font-medium text-slate-700 dark:text-slate-300 truncate">
-              Welcome, <span className="font-semibold text-slate-900 dark:text-slate-100">{displayName}</span>
+            <p className="text-[13px] font-normal text-muted truncate">
+              Welcome, <span className="font-medium text-text">{displayName}</span>
             </p>
           </div>
 
@@ -300,15 +303,15 @@ export const FirstLoginModal: React.FC = () => {
             <div
               role="alert"
               aria-live="polite"
-              className="mb-4 p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900/60 flex items-start gap-2.5"
+              className="mb-4 p-3.5 rounded-lg bg-status-danger-bg border border-status-danger/25 flex items-start gap-2.5"
             >
-              <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400 shrink-0 mt-0.5" />
-              <div className="flex-1 text-xs text-red-700 dark:text-red-300">
+              <AlertCircle className="w-4 h-4 text-status-danger shrink-0 mt-0.5" />
+              <div className="flex-1 text-xs text-status-danger">
                 <p>{networkError}</p>
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  className="mt-1.5 font-semibold text-[#0A74E6] dark:text-[#3894ff] hover:underline"
+                  className="mt-1.5 font-medium text-text hover:underline"
                 >
                   Try again
                 </button>
@@ -322,12 +325,12 @@ export const FirstLoginModal: React.FC = () => {
             <div>
               <label
                 htmlFor={usernameId}
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                className="block text-[13px] font-medium text-text mb-1.5"
               >
                 Username
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
                   <UserIcon className="w-4 h-4" />
                 </span>
                 <input
@@ -345,24 +348,24 @@ export const FirstLoginModal: React.FC = () => {
                   required
                   aria-invalid={Boolean(usernameError)}
                   aria-describedby={usernameError ? `${usernameId}-error` : undefined}
-                  className={`w-full h-[48px] pl-10 pr-10 text-sm font-medium rounded-[12px] bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 border transition-all duration-150 outline-none ${
+                  className={`w-full h-12 pl-10 pr-10 text-sm font-normal rounded-[16px] bg-surface-raised text-text border transition-all duration-150 outline-none ${
                     usernameError
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
+                      ? 'border-status-danger focus:ring-2 focus:ring-status-danger/20'
                       : isUsernameValidAndAvailable && !isCheckingUsername
-                      ? 'border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-                      : 'border-slate-200 dark:border-slate-700 focus:border-[#0A74E6] focus:ring-2 focus:ring-[#0A74E6]/20'
+                      ? 'border-status-active focus:ring-2 focus:ring-status-active/20'
+                      : 'border-border focus:border-brand focus:ring-2 focus:ring-ring/20'
                   }`}
                 />
                 {/* Status indicator inside field */}
                 <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center">
                   {isCheckingUsername && (
-                    <Loader2 className="w-4 h-4 text-slate-400 animate-spin" />
+                    <Loader2 className="w-4 h-4 text-muted animate-spin" />
                   )}
                   {!isCheckingUsername && isUsernameValidAndAvailable && (
-                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <Check className="w-4 h-4 text-status-active" />
                   )}
                   {!isCheckingUsername && usernameError && (
-                    <X className="w-4 h-4 text-red-500" />
+                    <X className="w-4 h-4 text-status-danger" />
                   )}
                 </div>
               </div>
@@ -371,23 +374,23 @@ export const FirstLoginModal: React.FC = () => {
                 <p
                   id={`${usernameId}-error`}
                   aria-live="polite"
-                  className="text-[11px] text-red-600 dark:text-red-400 mt-1 pl-1"
+                  className="text-[12px] text-status-danger mt-1 pl-1"
                 >
                   {usernameError}
                 </p>
               )}
             </div>
 
-            {/* 4. Email: Prefilled, read-only, lock icon, inline Change button */}
+            {/* 4. Email */}
             <div>
               <label
                 htmlFor={emailId}
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                className="block text-[13px] font-medium text-text mb-1.5"
               >
                 Email address
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
                   {isEditingEmail ? <Mail className="w-4 h-4" /> : <Lock className="w-4 h-4" />}
                 </span>
                 <input
@@ -398,16 +401,16 @@ export const FirstLoginModal: React.FC = () => {
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@example.com"
                   autoComplete="email"
-                  className={`w-full h-[48px] pl-10 pr-16 text-sm rounded-[12px] border text-slate-900 dark:text-slate-100 transition-all duration-150 outline-none ${
+                  className={`w-full h-12 pl-10 pr-20 text-sm rounded-[16px] border text-text transition-all duration-150 outline-none ${
                     isEditingEmail
-                      ? 'bg-white dark:bg-slate-800 border-[#0A74E6] focus:ring-2 focus:ring-[#0A74E6]/20'
-                      : 'bg-slate-100/70 dark:bg-slate-800/40 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 cursor-default'
+                      ? 'bg-surface-raised border-brand focus:ring-2 focus:ring-ring/20'
+                      : 'bg-surface-sunken border-border text-muted cursor-default'
                   }`}
                 />
                 <button
                   type="button"
                   onClick={() => setIsEditingEmail(!isEditingEmail)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-semibold text-[#0A74E6] dark:text-[#3894ff] hover:underline px-1 py-0.5"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-xs font-medium text-accent hover:underline px-1.5 py-0.5"
                 >
                   {isEditingEmail ? 'Done' : 'Change'}
                 </button>
@@ -419,22 +422,21 @@ export const FirstLoginModal: React.FC = () => {
               <div className="flex items-center justify-between mb-1.5">
                 <label
                   htmlFor={newPasswordId}
-                  className="text-xs font-medium text-slate-700 dark:text-slate-300"
+                  className="text-[13px] font-medium text-text"
                 >
                   New password
                 </label>
-                {/* Caps lock warning (only visible when active) */}
                 {isCapsLockOn && (
                   <span
                     aria-live="assertive"
-                    className="text-[11px] font-semibold text-amber-600 dark:text-amber-400 animate-pulse"
+                    className="text-[11px] font-medium text-status-maint animate-pulse"
                   >
                     Caps Lock is on
                   </span>
                 )}
               </div>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
                   <Lock className="w-4 h-4" />
                 </span>
                 <input
@@ -450,50 +452,47 @@ export const FirstLoginModal: React.FC = () => {
                   autoComplete="new-password"
                   required
                   aria-invalid={newPassword.length > 0 && !isPasswordValid}
-                  className="w-full h-[48px] pl-10 pr-10 text-sm font-medium rounded-[12px] bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 border border-slate-200 dark:border-slate-700 focus:border-[#0A74E6] focus:ring-2 focus:ring-[#0A74E6]/20 transition-all duration-150 outline-none"
+                  className="w-full h-12 pl-10 pr-10 text-sm font-normal rounded-[16px] bg-surface-raised text-text border border-border focus:border-brand focus:ring-2 focus:ring-ring/20 transition-all duration-150 outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => setShowNewPassword(!showNewPassword)}
-                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-text transition-colors"
                   aria-label={showNewPassword ? 'Hide password' : 'Show password'}
                 >
                   {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
               </div>
 
-              {/* Password Strength Bar & Unmet Rules (Minimal text rule: hides satisfied rules) */}
               {(newPasswordFocused || newPassword.length > 0) && (
                 <div className="mt-2 space-y-2">
-                  {/* Slim strength progress bar */}
-                  <div className="w-full h-1 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden flex gap-1">
+                  <div className="w-full h-1.5 bg-surface-sunken rounded-pill overflow-hidden flex gap-1">
                     {[1, 2, 3, 4].map((step) => {
                       const isActive = strengthScore >= step;
-                      let barColor = 'bg-slate-200 dark:bg-slate-700';
+                      let barColor = 'bg-border';
                       if (isActive) {
-                        if (strengthScore <= 1) barColor = 'bg-red-500';
-                        else if (strengthScore === 2) barColor = 'bg-amber-500';
-                        else if (strengthScore === 3) barColor = 'bg-[#0A74E6]';
-                        else barColor = 'bg-emerald-500';
+                        if (strengthScore <= 1) barColor = 'bg-status-danger';
+                        else if (strengthScore === 2) barColor = 'bg-status-maint';
+                        else if (strengthScore === 3) barColor = 'bg-accent';
+                        else barColor = 'bg-status-active';
                       }
                       return (
                         <div
                           key={step}
-                          className={`flex-1 h-full rounded-full transition-all duration-200 ${barColor}`}
+                          className={`flex-1 h-full rounded-pill transition-all duration-220 ${barColor}`}
                         />
                       );
                     })}
                   </div>
 
-                  {/* Checklist of rules NOT yet met (each disappears as met) */}
                   {unmetPasswordRules.length > 0 && (
                     <div
                       aria-live="polite"
-                      className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[11px] text-slate-500 dark:text-slate-400"
+                      className="flex flex-wrap gap-x-3 gap-y-1 pt-0.5 text-[11px] text-muted"
                     >
                       {unmetPasswordRules.map((rule) => (
                         <span key={rule.id} className="inline-flex items-center gap-1">
-                          <span className="w-1 h-1 rounded-full bg-slate-400" />
+                          <span className="w-1 h-1 rounded-full bg-muted" />
                           {rule.label}
                         </span>
                       ))}
@@ -507,12 +506,12 @@ export const FirstLoginModal: React.FC = () => {
             <div>
               <label
                 htmlFor={confirmPasswordId}
-                className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1.5"
+                className="block text-[13px] font-medium text-text mb-1.5"
               >
                 Confirm password
               </label>
               <div className="relative">
-                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none">
+                <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
                   <Lock className="w-4 h-4" />
                 </span>
                 <input
@@ -526,50 +525,49 @@ export const FirstLoginModal: React.FC = () => {
                   autoComplete="new-password"
                   required
                   aria-invalid={Boolean(showConfirmMismatch)}
-                  className={`w-full h-[48px] pl-10 pr-10 text-sm font-medium rounded-[12px] bg-slate-50 dark:bg-slate-800/70 text-slate-900 dark:text-slate-100 border transition-all duration-150 outline-none ${
+                  className={`w-full h-12 pl-10 pr-10 text-sm font-normal rounded-[16px] bg-surface-raised text-text border transition-all duration-150 outline-none ${
                     showConfirmMismatch
-                      ? 'border-red-500 focus:ring-2 focus:ring-red-500/20'
+                      ? 'border-status-danger focus:ring-2 focus:ring-status-danger/20'
                       : passwordsMatch
-                      ? 'border-emerald-500 focus:ring-2 focus:ring-emerald-500/20'
-                      : 'border-slate-200 dark:border-slate-700 focus:border-[#0A74E6] focus:ring-2 focus:ring-[#0A74E6]/20'
+                      ? 'border-status-active focus:ring-2 focus:ring-status-active/20'
+                      : 'border-border focus:border-brand focus:ring-2 focus:ring-ring/20'
                   }`}
                 />
                 <div className="absolute right-3.5 top-1/2 -translate-y-1/2 flex items-center gap-1.5">
                   {passwordsMatch && (
-                    <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                    <Check className="w-4 h-4 text-status-active" />
                   )}
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+                    className="text-muted hover:text-text transition-colors"
                     aria-label={showConfirmPassword ? 'Hide password' : 'Show password'}
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </div>
-              {/* Minimal Text Rule: Shown ONLY on mismatch */}
               {showConfirmMismatch && (
                 <p
                   aria-live="polite"
-                  className="text-[11px] text-red-600 dark:text-red-400 mt-1 pl-1"
+                  className="text-[12px] text-status-danger mt-1 pl-1"
                 >
                   Passwords don't match
                 </p>
               )}
             </div>
 
-            {/* 7. Primary Action Button "Save & Continue" */}
+            {/* 7. Primary Action Pill "Save & Continue" */}
             <div className="pt-2">
               <button
                 type="submit"
                 disabled={!isFormValid}
-                className={`w-full h-[48px] rounded-[12px] font-semibold text-sm flex items-center justify-center gap-2 transition-all duration-200 shadow-sm ${
+                className={`w-full h-[52px] rounded-pill font-medium text-[15px] flex items-center justify-center gap-2 transition-all duration-150 active:scale-[0.97] ${
                   isSuccessState
-                    ? 'bg-emerald-600 text-white'
+                    ? 'bg-status-active text-brand-contrast'
                     : isFormValid
-                    ? 'bg-[#0A74E6] hover:bg-[#0863c4] active:scale-[0.99] text-white'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-600 cursor-not-allowed border border-slate-200/50 dark:border-slate-800'
+                    ? 'bg-brand hover:bg-brand-hover active:bg-brand-pressed text-brand-contrast'
+                    : 'bg-surface-sunken text-text-disabled cursor-not-allowed border border-border'
                 }`}
               >
                 {isSubmitting ? (
@@ -593,12 +591,12 @@ export const FirstLoginModal: React.FC = () => {
           </form>
         </div>
 
-        {/* Small "Sign out" link instead of close "X" */}
-        <div className="mt-6 pt-3 text-center border-t border-slate-100 dark:border-slate-800/80">
+        {/* Sign out link */}
+        <div className="mt-6 pt-3 text-center border-t border-border/70">
           <button
             type="button"
             onClick={logout}
-            className="text-xs text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200 transition-colors"
+            className="text-xs font-medium text-muted hover:text-text transition-colors"
           >
             Sign out
           </button>

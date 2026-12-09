@@ -8,21 +8,14 @@ import {
   Plus,
   Edit,
   Trash2,
-  Calendar,
   Building,
   Calculator,
-  IndianRupee,
-  Layers,
-  ArrowRight,
   TrendingUp,
   Receipt,
-  CheckCircle2,
   AlertCircle,
-  HelpCircle,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
-import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { useSettings } from '../context/SettingsContext';
@@ -443,27 +436,37 @@ export const Finance: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
       {/* Top Header & Hub Selector */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <Landmark className="w-6 h-6 text-apple-accent" />
-            <span>{activeTab === 'REVENUE' ? 'Total Revenue' : 'Rent'}</span>
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text flex items-center gap-3">
+            <Landmark className="w-7 h-7 text-accent shrink-0" aria-hidden="true" />
+            <span>
+              {activeTab === 'REVENUE' ? (
+                <>
+                  Total <span className="font-normal">Revenue</span>
+                </>
+              ) : (
+                <>
+                  Monthly <span className="font-normal">Rent</span>
+                </>
+              )}
+            </span>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
             {activeTab === 'REVENUE'
               ? 'Manage annual Total Revenue statements and financial projections by Hub'
               : 'Manage monthly Rent ledgers with auto-calculated TDS (10%) and GST (18%)'}
           </p>
         </div>
 
-        {/* Hub Selector Dropdown */}
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 bg-black/[0.04] dark:bg-white/[0.06] p-1.5 rounded-2xl border border-black/[0.06] dark:border-white/[0.08]">
-            <Building className="w-4 h-4 text-gray-400 ml-2" />
-            <select
+        {/* Hub Selector & Action */}
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="relative">
+            <Building className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
+            <Select
               value={selectedHubId}
               onChange={(e) => setSelectedHubId(e.target.value)}
-              className="bg-transparent text-xs font-semibold text-gray-800 dark:text-gray-200 outline-none pr-3 cursor-pointer"
+              className="pl-10 min-w-[240px]"
             >
               <option value="ALL">All Hubs / Portfolio</option>
               {hubs.map((h) => (
@@ -471,13 +474,12 @@ export const Finance: React.FC = () => {
                   [{h.code || `Hub #${h.id}`}] {h.erpName || h.name}{h.city ? ` - ${h.city}` : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
 
           <Button
             onClick={activeTab === 'REVENUE' ? openCreateRevenueModal : openCreateRentModal}
-            icon={<Plus className="w-4 h-4" />}
-            className="rounded-xl shadow-apple-sm"
+            icon={<Plus className="w-4 h-4" aria-hidden="true" />}
           >
             {activeTab === 'REVENUE' ? 'Add Total Revenue' : 'Add Rent'}
           </Button>
@@ -488,14 +490,14 @@ export const Finance: React.FC = () => {
       {activeTab === 'REVENUE' && (
         <div className="space-y-4 animate-fadeIn">
           {loading ? (
-            <div className="py-20 text-center text-xs text-gray-400">
-              <div className="w-6 h-6 border-2 border-apple-accent border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            <div className="py-20 text-center text-[13px] text-muted">
+              <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-2" />
               Loading revenue records...
             </div>
           ) : revenueList.length === 0 ? (
-            <Card className="p-12 text-center text-xs text-gray-400">
-              <TrendingUp className="w-10 h-10 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-              <p className="font-semibold text-gray-700 dark:text-gray-300 text-sm">
+            <Card className="p-12 text-center text-[13px] text-muted">
+              <TrendingUp className="w-10 h-10 mx-auto mb-3 text-muted" aria-hidden="true" />
+              <p className="font-medium text-text text-[16px]">
                 No Total Revenue records found
               </p>
               <p className="mt-1">
@@ -503,7 +505,7 @@ export const Finance: React.FC = () => {
               </p>
               <Button
                 onClick={openCreateRevenueModal}
-                icon={<Plus className="w-4 h-4" />}
+                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
                 size="sm"
                 className="mt-4"
               >
@@ -511,63 +513,67 @@ export const Finance: React.FC = () => {
               </Button>
             </Card>
           ) : (
-            <div className="space-y-3">
-              <div className="overflow-x-auto rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-apple-cardDark shadow-apple-sm">
-                <table className="w-full text-left border-collapse text-xs">
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[13px] leading-[18px]">
                   <thead>
-                    <tr className="bg-black/[0.02] dark:bg-white/[0.02] border-b border-black/[0.06] dark:border-white/[0.08] text-gray-500 font-semibold">
-                      <th className="p-3.5">Hub Name</th>
-                      <th className="p-3.5">Financial Year</th>
-                      <th className="p-3.5 text-right">Rent</th>
-                      <th className="p-3.5 text-right">Setup Cost / Mo</th>
-                      <th className="p-3.5 text-right">Electricity</th>
-                      <th className="p-3.5 text-right">WiFi</th>
-                      <th className="p-3.5 text-right">Manpower</th>
-                      <th className="p-3.5 text-right">Housekeeping</th>
-                      <th className="p-3.5 text-right">WM & Petty Cash</th>
-                      <th className="p-3.5 text-right">Others</th>
-                      <th className="p-3.5 text-right font-bold text-apple-accent">Total Revenue</th>
-                      <th className="p-3.5 text-center">Actions</th>
+                    <tr className="sticky top-0 z-10 bg-surface-sunken border-b border-border text-muted font-medium uppercase tracking-wider text-[11px]">
+                      <th className="px-4 py-3.5">Hub Name</th>
+                      <th className="px-4 py-3.5">Financial Year</th>
+                      <th className="px-4 py-3.5 text-right">Rent</th>
+                      <th className="px-4 py-3.5 text-right">Setup Cost / Mo</th>
+                      <th className="px-4 py-3.5 text-right">Electricity</th>
+                      <th className="px-4 py-3.5 text-right">WiFi</th>
+                      <th className="px-4 py-3.5 text-right">Manpower</th>
+                      <th className="px-4 py-3.5 text-right">Housekeeping</th>
+                      <th className="px-4 py-3.5 text-right">WM &amp; Petty Cash</th>
+                      <th className="px-4 py-3.5 text-right">Others</th>
+                      <th className="px-4 py-3.5 text-right font-semibold text-text">Total Revenue</th>
+                      <th className="px-4 py-3.5 text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/[0.04] dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-border tabular-nums">
                     {revenueList.map((item) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors"
+                        className="h-[52px] hover:bg-surface-raised transition-colors duration-150"
                       >
-                        <td className="p-3.5 font-bold text-gray-900 dark:text-gray-100">
+                        <td className="px-4 py-3 font-medium text-text">
                           [{item.hubCode || (hubs.find((h) => h.id === item.hubId)?.code) || `Hub #${item.hubId}`}] {item.hubName || (hubs.find((h) => h.id === item.hubId)?.erpName) || ''}
                         </td>
-                        <td className="p-3.5">
-                          <span className="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-semibold text-[11px]">
+                        <td className="px-4 py-3">
+                          <span className="px-2.5 py-0.5 rounded-pill bg-surface-raised border border-border/70 text-text font-medium text-[12px]">
                             {item.financialYear}
                           </span>
                         </td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.rent)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.setupCostPerMonth)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.electricity)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.wifi)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.manpower)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.housekeeping)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.wmRefreshmentPettyCash)}</td>
-                        <td className="p-3.5 text-right">{formatCurrency(item.others || 0)}</td>
-                        <td className="p-3.5 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.rent)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.setupCostPerMonth)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.electricity)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.wifi)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.manpower)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.housekeeping)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.wmRefreshmentPettyCash)}</td>
+                        <td className="px-4 py-3 text-right font-medium">{formatCurrency(item.others || 0)}</td>
+                        <td className="px-4 py-3 text-right font-semibold text-status-active">
                           {formatCurrency(item.totalRevenue)}
                         </td>
-                        <td className="p-3.5 text-center">
+                        <td className="px-4 py-3 text-center">
                           <div className="flex items-center justify-center gap-1">
                             <button
+                              type="button"
                               onClick={() => openEditRevenueModal(item)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10"
+                              className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
                               title="Edit"
+                              aria-label="Edit revenue record"
                             >
                               <Edit className="w-3.5 h-3.5" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => setRevenueToDelete(item)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-apple-danger hover:bg-apple-danger/10"
+                              className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors"
                               title="Delete"
+                              aria-label="Delete revenue record"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -578,7 +584,7 @@ export const Finance: React.FC = () => {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -587,14 +593,14 @@ export const Finance: React.FC = () => {
       {activeTab === 'RENT' && (
         <div className="space-y-4 animate-fadeIn">
           {loading ? (
-            <div className="py-20 text-center text-xs text-gray-400">
-              <div className="w-6 h-6 border-2 border-apple-accent border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+            <div className="py-20 text-center text-[13px] text-muted">
+              <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-2" />
               Loading rent ledgers...
             </div>
           ) : rentList.length === 0 ? (
-            <Card className="p-12 text-center text-xs text-gray-400">
-              <Receipt className="w-10 h-10 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-              <p className="font-semibold text-gray-700 dark:text-gray-300 text-sm">
+            <Card className="p-12 text-center text-[13px] text-muted">
+              <Receipt className="w-10 h-10 mx-auto mb-3 text-muted" aria-hidden="true" />
+              <p className="font-medium text-text text-[16px]">
                 No monthly Rent records found
               </p>
               <p className="mt-1">
@@ -602,7 +608,7 @@ export const Finance: React.FC = () => {
               </p>
               <Button
                 onClick={openCreateRentModal}
-                icon={<Plus className="w-4 h-4" />}
+                icon={<Plus className="w-4 h-4" aria-hidden="true" />}
                 size="sm"
                 className="mt-4"
               >
@@ -610,83 +616,87 @@ export const Finance: React.FC = () => {
               </Button>
             </Card>
           ) : (
-            <div className="space-y-3">
-              <div className="overflow-x-auto rounded-2xl border border-black/[0.06] dark:border-white/[0.08] bg-white dark:bg-apple-cardDark shadow-apple-sm">
-                <table className="w-full text-left border-collapse text-xs">
+            <Card className="overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-[13px] leading-[18px]">
                   <thead>
-                    <tr className="bg-black/[0.02] dark:bg-white/[0.02] border-b border-black/[0.06] dark:border-white/[0.08] text-gray-500 font-semibold">
-                      <th className="p-3">Hub</th>
-                      <th className="p-3">Period</th>
-                      <th className="p-3 text-right">Rent</th>
-                      <th className="p-3 text-right">TDS (10%)</th>
-                      <th className="p-3 text-right font-medium">After TDS</th>
-                      <th className="p-3 text-right">GST (18%)</th>
-                      <th className="p-3 text-right font-medium">Inc. GST</th>
-                      <th className="p-3 text-right">Electricity</th>
-                      <th className="p-3 text-right">WiFi</th>
-                      <th className="p-3 text-right">Sorter</th>
-                      <th className="p-3 text-right">Petty Cash</th>
-                      <th className="p-3 text-right">Others</th>
-                      <th className="p-3 text-right font-bold text-apple-accent">Total</th>
-                      <th className="p-3 text-center">Actions</th>
+                    <tr className="sticky top-0 z-10 bg-surface-sunken border-b border-border text-muted font-medium uppercase tracking-wider text-[11px]">
+                      <th className="px-3.5 py-3.5">Hub</th>
+                      <th className="px-3.5 py-3.5">Period</th>
+                      <th className="px-3.5 py-3.5 text-right">Rent</th>
+                      <th className="px-3.5 py-3.5 text-right">TDS (10%)</th>
+                      <th className="px-3.5 py-3.5 text-right">After TDS</th>
+                      <th className="px-3.5 py-3.5 text-right">GST (18%)</th>
+                      <th className="px-3.5 py-3.5 text-right">Inc. GST</th>
+                      <th className="px-3.5 py-3.5 text-right">Electricity</th>
+                      <th className="px-3.5 py-3.5 text-right">WiFi</th>
+                      <th className="px-3.5 py-3.5 text-right">Sorter</th>
+                      <th className="px-3.5 py-3.5 text-right">Petty Cash</th>
+                      <th className="px-3.5 py-3.5 text-right">Others</th>
+                      <th className="px-3.5 py-3.5 text-right font-semibold text-text">Total</th>
+                      <th className="px-3.5 py-3.5 text-center">Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-black/[0.04] dark:divide-white/[0.04]">
+                  <tbody className="divide-y divide-border tabular-nums">
                     {rentList.map((item) => (
                       <tr
                         key={item.id}
-                        className="hover:bg-black/[0.015] dark:hover:bg-white/[0.02] transition-colors"
+                        className="h-[52px] hover:bg-surface-raised transition-colors duration-150"
                       >
-                        <td className="p-3 font-bold text-gray-900 dark:text-gray-100">
+                        <td className="px-3.5 py-3 font-medium text-text">
                           [{item.hubCode || (hubs.find((h) => h.id === item.hubId)?.code) || `Hub #${item.hubId}`}] {item.hubName || (hubs.find((h) => h.id === item.hubId)?.erpName) || ''}
                         </td>
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-semibold text-[11px]">
+                        <td className="px-3.5 py-3">
+                          <span className="px-2.5 py-0.5 rounded-pill bg-surface-raised border border-border/70 text-text font-medium text-[12px]">
                             {item.period}
                           </span>
                         </td>
-                        <td className="p-3 text-right">{formatCurrency(item.rent)}</td>
-                        <td className="p-3 text-right text-apple-danger font-mono">
+                        <td className="px-3.5 py-3 text-right font-medium">{formatCurrency(item.rent)}</td>
+                        <td className="px-3.5 py-3 text-right text-status-danger font-mono font-medium">
                           {Number(item.tdsAmount) > 0 ? (
                             `-${formatCurrency(item.tdsAmount)}`
                           ) : (
-                            <span className="text-gray-400 font-normal">₹0</span>
+                            <span className="text-faint font-normal">₹0</span>
                           )}
                         </td>
-                        <td className="p-3 text-right font-medium text-gray-800 dark:text-gray-200">
+                        <td className="px-3.5 py-3 text-right font-medium text-text">
                           {formatCurrency(item.totalRentAfterTds)}
                         </td>
-                        <td className="p-3 text-right text-indigo-600 dark:text-indigo-400 font-mono">
+                        <td className="px-3.5 py-3 text-right text-accent font-mono font-medium">
                           {Number(item.gstAmount) > 0 ? (
                             `+${formatCurrency(item.gstAmount)}`
                           ) : (
-                            <span className="text-gray-400 font-normal">₹0</span>
+                            <span className="text-faint font-normal">₹0</span>
                           )}
                         </td>
-                        <td className="p-3 text-right font-medium text-gray-800 dark:text-gray-200">
+                        <td className="px-3.5 py-3 text-right font-medium text-text">
                           {formatCurrency(item.totalRentIncludingGst)}
                         </td>
-                        <td className="p-3 text-right">{formatCurrency(item.electricityBill)}</td>
-                        <td className="p-3 text-right">{formatCurrency(item.wifiBill)}</td>
-                        <td className="p-3 text-right">{formatCurrency(item.sorterPayments)}</td>
-                        <td className="p-3 text-right">{formatCurrency(item.pettyCash)}</td>
-                        <td className="p-3 text-right">{formatCurrency(item.others || 0)}</td>
-                        <td className="p-3 text-right font-bold text-emerald-600 dark:text-emerald-400">
+                        <td className="px-3.5 py-3 text-right font-medium">{formatCurrency(item.electricityBill)}</td>
+                        <td className="px-3.5 py-3 text-right font-medium">{formatCurrency(item.wifiBill)}</td>
+                        <td className="px-3.5 py-3 text-right font-medium">{formatCurrency(item.sorterPayments)}</td>
+                        <td className="px-3.5 py-3 text-right font-medium">{formatCurrency(item.pettyCash)}</td>
+                        <td className="px-3.5 py-3 text-right font-medium">{formatCurrency(item.others || 0)}</td>
+                        <td className="px-3.5 py-3 text-right font-semibold text-status-active">
                           {formatCurrency(item.total)}
                         </td>
-                        <td className="p-3 text-center">
+                        <td className="px-3.5 py-3 text-center">
                           <div className="flex items-center justify-center gap-1">
                             <button
+                              type="button"
                               onClick={() => openEditRentModal(item)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10"
+                              className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
                               title="Edit"
+                              aria-label="Edit rent record"
                             >
                               <Edit className="w-3.5 h-3.5" />
                             </button>
                             <button
+                              type="button"
                               onClick={() => setRentToDelete(item)}
-                              className="p-1.5 rounded-lg text-gray-400 hover:text-apple-danger hover:bg-apple-danger/10"
+                              className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors"
                               title="Delete"
+                              aria-label="Delete rent record"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
                             </button>
@@ -697,7 +707,7 @@ export const Finance: React.FC = () => {
                   </tbody>
                 </table>
               </div>
-            </div>
+            </Card>
           )}
         </div>
       )}
@@ -833,15 +843,15 @@ export const Finance: React.FC = () => {
           </div>
 
           {/* Total Revenue Editable Field & Auto-Sum Banner */}
-          <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 space-y-2.5">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Calculator className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+          <div className="p-4 rounded-lg bg-status-active-bg border border-status-active/25 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <Calculator className="w-5 h-5 text-status-active shrink-0" aria-hidden="true" />
                 <div>
-                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 block">
+                  <span className="text-[13px] font-medium text-text block">
                     Total Revenue (₹)
                   </span>
-                  <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                  <span className="text-[12px] text-muted tabular-nums">
                     Auto-calculated sum: {formatCurrency(revenueTotalLive)}. You can edit or enter any custom total directly below.
                   </span>
                 </div>
@@ -852,7 +862,7 @@ export const Finance: React.FC = () => {
                   const liveSum = calcTotalRevenue(revenueForm);
                   setRevenueForm({ ...revenueForm, totalRevenue: String(liveSum) });
                 }}
-                className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 transition-colors"
+                className="text-[12px] font-medium text-status-active hover:underline px-3 py-1 rounded-pill bg-surface-raised border border-status-active/20 transition-colors shrink-0"
                 title="Reset to calculated sum"
               >
                 Reset to Sum
@@ -866,15 +876,15 @@ export const Finance: React.FC = () => {
               placeholder="0.00"
               value={revenueForm.totalRevenue}
               onChange={(e) => setRevenueForm({ ...revenueForm, totalRevenue: e.target.value })}
-              className="font-extrabold text-emerald-700 dark:text-emerald-300 text-lg bg-white dark:bg-apple-cardDark border-emerald-300 dark:border-emerald-700"
+              className="font-semibold text-status-active text-lg tabular-nums border-status-active/35"
               required
             />
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/70">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setIsRevenueModalOpen(false)}
             >
               Cancel
@@ -993,107 +1003,107 @@ export const Finance: React.FC = () => {
           </div>
 
           {/* Gated Tax Toggles: TDS & GST */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3.5 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.08]">
-            <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-apple-cardDark border border-black/[0.05] dark:border-white/[0.06] cursor-pointer hover:border-black/10 dark:hover:border-white/10 transition-all select-none">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-lg bg-surface-sunken border border-border/70">
+            <label className="flex items-center justify-between p-3.5 rounded-[14px] bg-surface-raised border border-border/70 cursor-pointer hover:border-border-strong transition-all select-none">
               <div className="space-y-0.5">
-                <span className="text-xs font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+                <span className="text-[13px] font-medium text-text flex items-center gap-2">
                   <span>Apply TDS (10%)</span>
                   {rentForm.applyTds && (
-                    <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.2 rounded">
+                    <span className="text-[11px] font-medium text-status-active bg-status-active-bg px-2 py-0.5 rounded-pill">
                       Active
                     </span>
                   )}
                 </span>
-                <span className="text-[11px] text-gray-400 block">Deduct 10% TDS from Base Rent</span>
+                <span className="text-[12px] text-muted block">Deduct 10% TDS from Base Rent</span>
               </div>
               <input
                 type="checkbox"
                 checked={rentForm.applyTds}
                 onChange={(e) => handleToggleTds(e.target.checked)}
-                className="w-4 h-4 rounded text-apple-accent focus:ring-apple-accent border-gray-300 dark:border-gray-600 cursor-pointer"
+                className="w-4 h-4 rounded text-brand focus:ring-ring border-border cursor-pointer"
               />
             </label>
 
-            <label className="flex items-center justify-between p-3 rounded-xl bg-white dark:bg-apple-cardDark border border-black/[0.05] dark:border-white/[0.06] cursor-pointer hover:border-black/10 dark:hover:border-white/10 transition-all select-none">
+            <label className="flex items-center justify-between p-3.5 rounded-[14px] bg-surface-raised border border-border/70 cursor-pointer hover:border-border-strong transition-all select-none">
               <div className="space-y-0.5">
-                <span className="text-xs font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
+                <span className="text-[13px] font-medium text-text flex items-center gap-2">
                   <span>Apply GST (18%)</span>
                   {rentForm.applyGst && (
-                    <span className="text-[10px] font-medium text-indigo-600 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-950/40 px-1.5 py-0.2 rounded">
+                    <span className="text-[11px] font-medium text-accent bg-accent-soft px-2 py-0.5 rounded-pill">
                       Active
                     </span>
                   )}
                 </span>
-                <span className="text-[11px] text-gray-400 block">Add 18% GST to Base Rent</span>
+                <span className="text-[12px] text-muted block">Add 18% GST to Base Rent</span>
               </div>
               <input
                 type="checkbox"
                 checked={rentForm.applyGst}
                 onChange={(e) => handleToggleGst(e.target.checked)}
-                className="w-4 h-4 rounded text-apple-accent focus:ring-apple-accent border-gray-300 dark:border-gray-600 cursor-pointer"
+                className="w-4 h-4 rounded text-brand focus:ring-ring border-border cursor-pointer"
               />
             </label>
           </div>
 
           {/* Live Auto Calculations Breakdown & Editable Total */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <span className="text-xs font-bold text-gray-800 dark:text-gray-200 block border-b border-black/[0.06] dark:border-white/[0.08] pb-1.5 flex items-center justify-between">
+          <div className="p-4 rounded-lg bg-surface-sunken border border-border/70 space-y-3">
+            <div className="text-[13px] font-medium text-text border-b border-border/70 pb-2 flex items-center justify-between">
               <span>Automatic Computations Breakdown</span>
-              <span className="text-[10px] text-gray-400 font-normal">Formula Engine</span>
-            </span>
+              <span className="text-[11px] text-muted font-normal">Formula Engine</span>
+            </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-              <div className="p-2.5 rounded-xl bg-white dark:bg-apple-cardDark border border-black/[0.04] dark:border-white/[0.06]">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[13px]">
+              <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-gray-400 block">TDS (10%)</span>
+                  <span className="text-[11px] text-muted block">TDS (10%)</span>
                   {!rentForm.applyTds && (
-                    <span className="text-[9px] font-medium text-gray-400 bg-black/[0.04] dark:bg-white/[0.06] px-1.5 py-0.5 rounded">
-                      Not applied
+                    <span className="text-[10px] font-medium text-muted bg-surface-sunken px-1.5 py-0.5 rounded-pill">
+                      Off
                     </span>
                   )}
                 </div>
-                <span className={`font-semibold font-mono ${rentForm.applyTds ? 'text-apple-danger' : 'text-gray-400 dark:text-gray-500'}`}>
+                <span className={`font-medium font-mono tabular-nums mt-1 block ${rentForm.applyTds ? 'text-status-danger' : 'text-faint'}`}>
                   {rentForm.applyTds ? formatCurrency(rentMathLive.tdsAmount) : '₹0'}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-apple-cardDark border border-black/[0.04] dark:border-white/[0.06]">
-                <span className="text-[10px] text-gray-400 block">Rent After TDS</span>
-                <span className="font-semibold text-gray-800 dark:text-gray-200">
+              <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
+                <span className="text-[11px] text-muted block">Rent After TDS</span>
+                <span className="font-medium text-text tabular-nums mt-1 block">
                   {formatCurrency(rentMathLive.totalRentAfterTds)}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-apple-cardDark border border-black/[0.04] dark:border-white/[0.06]">
+              <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
                 <div className="flex items-center justify-between">
-                  <span className="text-[10px] text-gray-400 block">GST (18%)</span>
+                  <span className="text-[11px] text-muted block">GST (18%)</span>
                   {!rentForm.applyGst && (
-                    <span className="text-[9px] font-medium text-gray-400 bg-black/[0.04] dark:border-white/[0.06] px-1.5 py-0.5 rounded">
-                      Not applied
+                    <span className="text-[10px] font-medium text-muted bg-surface-sunken px-1.5 py-0.5 rounded-pill">
+                      Off
                     </span>
                   )}
                 </div>
-                <span className={`font-semibold font-mono ${rentForm.applyGst ? 'text-indigo-600 dark:text-indigo-400' : 'text-gray-400 dark:text-gray-500'}`}>
+                <span className={`font-medium font-mono tabular-nums mt-1 block ${rentForm.applyGst ? 'text-accent' : 'text-faint'}`}>
                   {rentForm.applyGst ? formatCurrency(rentMathLive.gstAmount) : '₹0'}
                 </span>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white dark:bg-apple-cardDark border border-black/[0.04] dark:border-white/[0.06]">
-                <span className="text-[10px] text-gray-400 block">Rent Inc. GST</span>
-                <span className="font-semibold text-gray-800 dark:text-gray-200">
+              <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
+                <span className="text-[11px] text-muted block">Rent Inc. GST</span>
+                <span className="font-medium text-text tabular-nums mt-1 block">
                   {formatCurrency(rentMathLive.totalRentIncludingGst)}
                 </span>
               </div>
             </div>
 
             {/* Editable Rent Total / Grand Total */}
-            <div className="p-4 rounded-2xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/40 space-y-2 mt-2">
-              <div className="flex items-center justify-between">
+            <div className="p-4 rounded-lg bg-status-active-bg border border-status-active/25 space-y-2.5 mt-2">
+              <div className="flex items-center justify-between gap-2">
                 <div>
-                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 block">
+                  <span className="text-[13px] font-medium text-text block">
                     Rent Total / Grand Total Payable (₹)
                   </span>
-                  <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                  <span className="text-[12px] text-muted tabular-nums">
                     Formula Total: {formatCurrency(rentMathLive.total)}. You can edit or enter any custom total directly below.
                   </span>
                 </div>
@@ -1103,7 +1113,7 @@ export const Finance: React.FC = () => {
                     const math = calcRentMath(rentForm);
                     setRentForm({ ...rentForm, total: String(math.total) });
                   }}
-                  className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300 hover:underline px-2.5 py-1 rounded-lg bg-emerald-100 dark:bg-emerald-900/50 transition-colors"
+                  className="text-[12px] font-medium text-status-active hover:underline px-3 py-1 rounded-pill bg-surface-raised border border-status-active/20 transition-colors shrink-0"
                   title="Reset to formula calculation"
                 >
                   Reset to Formula
@@ -1117,16 +1127,16 @@ export const Finance: React.FC = () => {
                 placeholder="0.00"
                 value={rentForm.total}
                 onChange={(e) => setRentForm({ ...rentForm, total: e.target.value })}
-                className="font-extrabold text-emerald-700 dark:text-emerald-300 text-lg bg-white dark:bg-apple-cardDark border-emerald-300 dark:border-emerald-700"
+                className="font-semibold text-status-active text-lg tabular-nums border-status-active/35"
                 required
               />
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-border/70">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setIsRentModalOpen(false)}
             >
               Cancel
@@ -1150,25 +1160,25 @@ export const Finance: React.FC = () => {
         maxWidth="md"
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-apple-danger/5 border border-apple-danger/20 flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-apple-danger/10 text-apple-danger shrink-0 mt-0.5">
-              <AlertCircle className="w-5 h-5" />
+          <div className="p-4 rounded-lg bg-status-danger-bg border border-status-danger/25 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-pill bg-surface-raised text-status-danger flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <p className="text-[14px] font-medium text-text">
                 Are you sure you want to delete this yearly revenue record?
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-                You are about to remove the revenue record for <strong>FY {revenueToDelete?.financialYear}</strong>
+              <p className="text-[13px] text-muted leading-relaxed">
+                You are about to remove the revenue record for <strong className="text-text font-medium">FY {revenueToDelete?.financialYear}</strong>
                 {revenueToDelete?.hubName ? ` (${revenueToDelete.hubName})` : ''} amounting to {revenueToDelete?.totalRevenue ? formatCurrency(revenueToDelete.totalRevenue) : ''}. This cannot be undone.
               </p>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setRevenueToDelete(null)}
               disabled={isDeleting}
             >
@@ -1176,10 +1186,10 @@ export const Finance: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={handleConfirmDeleteRevenue}
               loading={isDeleting}
-              icon={<Trash2 className="w-4 h-4" />}
+              icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
             >
               Delete Record
             </Button>
@@ -1196,25 +1206,25 @@ export const Finance: React.FC = () => {
         maxWidth="md"
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-apple-danger/5 border border-apple-danger/20 flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-apple-danger/10 text-apple-danger shrink-0 mt-0.5">
-              <AlertCircle className="w-5 h-5" />
+          <div className="p-4 rounded-lg bg-status-danger-bg border border-status-danger/25 flex items-start gap-3">
+            <div className="w-9 h-9 rounded-pill bg-surface-raised text-status-danger flex items-center justify-center shrink-0">
+              <AlertCircle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <p className="text-[14px] font-medium text-text">
                 Are you sure you want to delete this monthly rent record?
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-                You are about to remove the rent entry for period <strong>{rentToDelete?.period}</strong>
+              <p className="text-[13px] text-muted leading-relaxed">
+                You are about to remove the rent entry for period <strong className="text-text font-medium">{rentToDelete?.period}</strong>
                 {rentToDelete?.hubName ? ` (${rentToDelete.hubName})` : ''} totaling {rentToDelete?.total ? formatCurrency(rentToDelete.total) : ''}. This cannot be undone.
               </p>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setRentToDelete(null)}
               disabled={isDeleting}
             >
@@ -1222,10 +1232,10 @@ export const Finance: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={handleConfirmDeleteRent}
               loading={isDeleting}
-              icon={<Trash2 className="w-4 h-4" />}
+              icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
             >
               Delete Record
             </Button>

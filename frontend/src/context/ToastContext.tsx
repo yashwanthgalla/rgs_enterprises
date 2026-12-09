@@ -26,13 +26,16 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
-  const addToast = useCallback((message: string, type: ToastType = 'info') => {
-    const id = Math.random().toString(36).substring(2, 9);
-    setToasts((prev) => [...prev, { id, type, message }]);
-    setTimeout(() => {
-      removeToast(id);
-    }, 4500);
-  }, [removeToast]);
+  const addToast = useCallback(
+    (message: string, type: ToastType = 'info') => {
+      const id = Math.random().toString(36).substring(2, 9);
+      setToasts((prev) => [...prev, { id, type, message }]);
+      setTimeout(() => {
+        removeToast(id);
+      }, 4500);
+    },
+    [removeToast]
+  );
 
   const value = {
     toast: addToast,
@@ -45,27 +48,29 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div className="fixed top-5 right-5 z-[9999] flex flex-col gap-2 pointer-events-none max-w-sm w-full px-4">
+      <div className="fixed top-5 right-5 z-[9999] flex flex-col gap-2.5 pointer-events-none max-w-sm w-full px-4">
         {toasts.map((t) => {
           const icons = {
-            success: <CheckCircle2 className="w-5 h-5 text-apple-success shrink-0" />,
-            error: <XCircle className="w-5 h-5 text-apple-danger shrink-0" />,
-            warning: <AlertCircle className="w-5 h-5 text-apple-warning shrink-0" />,
-            info: <Info className="w-5 h-5 text-apple-accent shrink-0" />,
+            success: <CheckCircle2 className="w-5 h-5 text-status-active shrink-0" aria-hidden="true" />,
+            error: <XCircle className="w-5 h-5 text-status-danger shrink-0" aria-hidden="true" />,
+            warning: <AlertCircle className="w-5 h-5 text-status-maint shrink-0" aria-hidden="true" />,
+            info: <Info className="w-5 h-5 text-accent shrink-0" aria-hidden="true" />,
           };
 
           return (
             <div
               key={t.id}
-              className="pointer-events-auto flex items-start gap-3 p-4 rounded-2xl glass-panel shadow-apple-lg border border-black/10 dark:border-white/10 animate-slideDown transition-all"
+              className="pointer-events-auto flex items-start gap-3 p-4 rounded-lg bg-surface-raised shadow-pop border border-border/70 animate-fadeIn transition-all duration-220 ease-out"
             >
               {icons[t.type]}
-              <div className="flex-1 text-sm font-medium text-gray-900 dark:text-gray-100">
+              <div className="flex-1 text-[14px] leading-[20px] font-medium text-text">
                 {t.message}
               </div>
               <button
+                type="button"
                 onClick={() => removeToast(t.id)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+                aria-label="Dismiss notification"
+                className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors duration-150"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -84,4 +89,3 @@ export const useToast = () => {
   }
   return context;
 };
-

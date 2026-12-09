@@ -7,8 +7,8 @@ import bcrypt
 import jwt
 from decimal import Decimal
 from django.conf import settings
-from django.db import transaction
-from django.db.models import Sum, Q, Count
+from django.db import transaction, connection
+from django.db.models import Sum, Q, Count, Max
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
@@ -25,13 +25,14 @@ from .permissions import (
 from .models import (
     AppUser, Godown, RentEntry, Expense, Employee,
     SalaryPayment, Asset, AppSettings,
-    HubBroadband, FinanceTotalRevenue, FinanceRent
+    HubBroadband, FinanceTotalRevenue, FinanceRent, TaxInvoice
 )
 from .serializers import (
     AppUserSerializer, GodownSerializer, RentEntrySerializer,
     ExpenseSerializer, EmployeeSerializer, SalaryPaymentSerializer,
     AssetSerializer, AppSettingsSerializer,
-    HubBroadbandSerializer, FinanceTotalRevenueSerializer, FinanceRentSerializer
+    HubBroadbandSerializer, FinanceTotalRevenueSerializer, FinanceRentSerializer,
+    TaxInvoiceSerializer
 )
 from .crypto import encrypt_password, decrypt_password
 from .email_service import (
@@ -967,8 +968,8 @@ def godowns_view(request):
             with transaction.atomic():
                 godown = serializer.save()
                 
-                # Encrypt CCTV Password
-                if raw_cctv_pwd:
+                # Encrypt CCTV Password (ignore masked sentinel placeholder)
+                if raw_cctv_pwd and raw_cctv_pwd != '••••••••••••':
                     godown.cctv_password = encrypt_password(raw_cctv_pwd)
                     godown.save(update_fields=['cctv_password'])
 
@@ -1069,7 +1070,7 @@ def godown_detail_view(request, pk):
             with transaction.atomic():
                 updated = serializer.save()
                 
-                if raw_cctv_pwd is not None:
+                if raw_cctv_pwd is not None and raw_cctv_pwd != '••••••••••••':
                     updated.cctv_password = encrypt_password(raw_cctv_pwd)
                     updated.save(update_fields=['cctv_password'])
                     
@@ -1269,6 +1270,233 @@ def finance_total_revenue_detail_view(request, pk):
         return api_success({"message": "Record deleted successfully"})
 
 
+# ============================================================================
+# TAX INVOICES MODULE (State-wise Auto Numbering + Snapshot Persistence)
+# ============================================================================
+INVOICE_STATE_CONFIG = {
+    'KA': {'state': 'Karnataka', 'prefix': 'RGSKA', 'baseline_seq': 13},
+    'AP': {'state': 'Andhra Pradesh', 'prefix': 'RGSAP', 'baseline_seq': 48},
+    'TG': {'state': 'Telangana', 'prefix': 'RGSTG', 'baseline_seq': 46},
+}
+
+_TAX_INVOICE_TABLE_READY = False
+
+
+def ensure_tax_invoices_table():
+    global _TAX_INVOICE_TABLE_READY
+    if _TAX_INVOICE_TABLE_READY:
+        return
+    with connection.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS tax_invoices (
+                id BIGSERIAL PRIMARY KEY,
+                hub_id BIGINT REFERENCES hubs(id) ON DELETE SET NULL,
+                hub_name VARCHAR(255) NOT NULL,
+                state VARCHAR(100) NOT NULL,
+                state_code VARCHAR(10) NOT NULL,
+                invoice_prefix VARCHAR(20) NOT NULL,
+                sequence_number INTEGER NOT NULL,
+                invoice_number VARCHAR(50) NOT NULL UNIQUE,
+                billing_month VARCHAR(7) NOT NULL,
+                billing_period VARCHAR(80) NOT NULL,
+                bill_date DATE NOT NULL,
+                invoice_for VARCHAR(100) DEFAULT 'OSH',
+                line_description TEXT NOT NULL,
+                notes TEXT,
+                hsn_code VARCHAR(30) DEFAULT '998599',
+                billed_to_name VARCHAR(255) DEFAULT 'Flipkart India Private Limited',
+                billed_to_address TEXT NOT NULL,
+                billed_to_state VARCHAR(100) NOT NULL,
+                billed_to_pincode VARCHAR(20) NOT NULL,
+                billed_to_gstin VARCHAR(30) NOT NULL,
+                vendor_name VARCHAR(255) DEFAULT 'RGS Enterprises',
+                vendor_address TEXT NOT NULL,
+                vendor_state VARCHAR(100) NOT NULL,
+                vendor_pincode VARCHAR(20) NOT NULL,
+                vendor_gstin VARCHAR(30) NOT NULL,
+                amount_before_tax NUMERIC(14,2) DEFAULT 0,
+                cgst_percent NUMERIC(5,2) DEFAULT 9,
+                cgst_amount NUMERIC(14,2) DEFAULT 0,
+                sgst_percent NUMERIC(5,2) DEFAULT 9,
+                sgst_amount NUMERIC(14,2) DEFAULT 0,
+                igst_percent NUMERIC(5,2) DEFAULT 0,
+                igst_amount NUMERIC(14,2) DEFAULT 0,
+                total_gst_amount NUMERIC(14,2) DEFAULT 0,
+                total_amount_after_tax NUMERIC(14,2) DEFAULT 0,
+                grand_total_rounded NUMERIC(14,2) DEFAULT 0,
+                pan_number VARCHAR(30) DEFAULT 'FLAPS7309C',
+                bank_name VARCHAR(120) DEFAULT 'CANARA BANK',
+                bank_account VARCHAR(60) DEFAULT '120042240312',
+                ifsc_code VARCHAR(30) DEFAULT 'CNRB0008642',
+                status VARCHAR(30) DEFAULT 'GENERATED',
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_tax_invoices_state_month ON tax_invoices (state_code, billing_month);
+        """)
+    _TAX_INVOICE_TABLE_READY = True
+
+
+def normalize_invoice_state(raw_state):
+    s = (raw_state or '').strip().lower()
+    if s in ('ka', 'karnataka', 'rgska'):
+        return 'KA'
+    if s in ('ap', 'andhra pradesh', 'andhra', 'rgsap'):
+        return 'AP'
+    if s in ('tg', 'ts', 'telangana', 'rgstg'):
+        return 'TG'
+    if 'karnataka' in s:
+        return 'KA'
+    if 'andhra' in s:
+        return 'AP'
+    return 'TG'
+
+
+def get_next_invoice_number(state_input):
+    ensure_tax_invoices_table()
+    state_code = normalize_invoice_state(state_input)
+    cfg = INVOICE_STATE_CONFIG[state_code]
+    max_seq = TaxInvoice.objects.filter(state_code=state_code).aggregate(Max('sequence_number')).get('sequence_number__max')
+    next_seq = max(int(max_seq or 0), cfg['baseline_seq']) + 1
+    invoice_number = f"{cfg['prefix']}{next_seq:04d}"
+    while TaxInvoice.objects.filter(invoice_number=invoice_number).exists():
+        next_seq += 1
+        invoice_number = f"{cfg['prefix']}{next_seq:04d}"
+    return {
+        'stateCode': state_code,
+        'state': cfg['state'],
+        'prefix': cfg['prefix'],
+        'sequenceNumber': next_seq,
+        'nextInvoiceNumber': invoice_number,
+    }
+
+
+def _to_decimal(val, default='0'):
+    if val is None or str(val).strip() == '':
+        return Decimal(default)
+    return Decimal(str(val))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def tax_invoice_next_number_view(request):
+    state_param = request.GET.get('state', 'Telangana')
+    return api_success(get_next_invoice_number(state_param))
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
+def tax_invoices_view(request):
+    ensure_tax_invoices_table()
+
+    if request.method == 'GET':
+        qs = TaxInvoice.objects.all().order_by('-bill_date', '-id')
+        state_param = request.GET.get('state')
+        month_param = request.GET.get('billingMonth') or request.GET.get('month')
+        hub_id = request.GET.get('hubId')
+        if state_param and state_param.upper() != 'ALL':
+            qs = qs.filter(state_code=normalize_invoice_state(state_param))
+        if month_param:
+            qs = qs.filter(billing_month=month_param)
+        if hub_id:
+            qs = qs.filter(hub_id=hub_id)
+        return api_success(TaxInvoiceSerializer(qs, many=True).data)
+
+    data = request.data.copy()
+    state_code = normalize_invoice_state(data.get('stateCode') or data.get('state'))
+    cfg = INVOICE_STATE_CONFIG[state_code]
+    data['stateCode'] = state_code
+    data['state'] = cfg['state']
+    data['invoicePrefix'] = cfg['prefix']
+
+    amount_before = _to_decimal(data.get('amountBeforeTax'))
+    cgst_pct = _to_decimal(data.get('cgstPercent'), '9')
+    sgst_pct = _to_decimal(data.get('sgstPercent'), '9')
+    igst_pct = _to_decimal(data.get('igstPercent'), '0')
+
+    cgst_amt = _to_decimal(data.get('cgstAmount')) if data.get('cgstAmount') not in (None, '') else ((amount_before * cgst_pct) / Decimal('100')).quantize(Decimal('0.01'))
+    sgst_amt = _to_decimal(data.get('sgstAmount')) if data.get('sgstAmount') not in (None, '') else ((amount_before * sgst_pct) / Decimal('100')).quantize(Decimal('0.01'))
+    igst_amt = _to_decimal(data.get('igstAmount')) if data.get('igstAmount') not in (None, '') else ((amount_before * igst_pct) / Decimal('100')).quantize(Decimal('0.01'))
+    total_gst = _to_decimal(data.get('totalGstAmount')) if data.get('totalGstAmount') not in (None, '') else (cgst_amt + sgst_amt + igst_amt).quantize(Decimal('0.01'))
+    total_after = _to_decimal(data.get('totalAmountAfterTax')) if data.get('totalAmountAfterTax') not in (None, '') else (amount_before + total_gst).quantize(Decimal('0.01'))
+    grand_total = _to_decimal(data.get('grandTotalRounded')) if data.get('grandTotalRounded') not in (None, '') else Decimal(str(round(total_after)))
+
+    data['amountBeforeTax'] = amount_before
+    data['cgstPercent'] = cgst_pct
+    data['cgstAmount'] = cgst_amt
+    data['sgstPercent'] = sgst_pct
+    data['sgstAmount'] = sgst_amt
+    data['igstPercent'] = igst_pct
+    data['igstAmount'] = igst_amt
+    data['totalGstAmount'] = total_gst
+    data['totalAmountAfterTax'] = total_after
+    data['grandTotalRounded'] = grand_total
+
+    with transaction.atomic():
+        requested_num = str(data.get('invoiceNumber') or '').strip().upper()
+        if not requested_num or requested_num == 'AUTO':
+            next_info = get_next_invoice_number(state_code)
+            data['invoiceNumber'] = next_info['nextInvoiceNumber']
+            data['sequenceNumber'] = next_info['sequenceNumber']
+        else:
+            if TaxInvoice.objects.filter(invoice_number=requested_num).exists():
+                return api_error(f"Invoice number '{requested_num}' already exists. Use the next available number.")
+            match = re.search(r'(\d+)$', requested_num)
+            if match:
+                data['sequenceNumber'] = int(match.group(1))
+            else:
+                next_info = get_next_invoice_number(state_code)
+                data['sequenceNumber'] = next_info['sequenceNumber']
+            data['invoiceNumber'] = requested_num
+
+        serializer = TaxInvoiceSerializer(data=data)
+        if serializer.is_valid():
+            saved = serializer.save()
+            return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice generated and saved.", status_code=status.HTTP_201_CREATED)
+        return api_error("Validation error", errors=serializer.errors)
+
+
+@api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
+def tax_invoice_detail_view(request, pk):
+    ensure_tax_invoices_table()
+    try:
+        obj = TaxInvoice.objects.get(pk=pk)
+    except TaxInvoice.DoesNotExist:
+        return api_error("Tax invoice not found", status_code=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'GET':
+        return api_success(TaxInvoiceSerializer(obj).data)
+
+    if request.method == 'DELETE':
+        obj.delete()
+        return api_success({"message": "Tax invoice deleted successfully"})
+
+    data = request.data.copy()
+    if 'state' in data or 'stateCode' in data:
+        state_code = normalize_invoice_state(data.get('stateCode') or data.get('state'))
+        cfg = INVOICE_STATE_CONFIG[state_code]
+        data['stateCode'] = state_code
+        data['state'] = cfg['state']
+        data['invoicePrefix'] = cfg['prefix']
+
+    if 'invoiceNumber' in data:
+        req_num = str(data.get('invoiceNumber') or '').strip().upper()
+        if req_num and req_num != obj.invoice_number and TaxInvoice.objects.filter(invoice_number=req_num).exclude(pk=obj.pk).exists():
+            return api_error(f"Invoice number '{req_num}' already exists.")
+        if req_num:
+            data['invoiceNumber'] = req_num
+            match = re.search(r'(\d+)$', req_num)
+            if match:
+                data['sequenceNumber'] = int(match.group(1))
+
+    serializer = TaxInvoiceSerializer(obj, data=data, partial=True)
+    if serializer.is_valid():
+        saved = serializer.save(updated_at=timezone.now())
+        return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice updated.")
+    return api_error("Validation error", errors=serializer.errors)
+
+
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated, IsAdminRole])
 def finance_rent_view(request):
@@ -1428,6 +1656,233 @@ def finance_rent_detail_view(request, pk):
     elif request.method == 'DELETE':
         obj.delete()
         return api_success({"message": "Record deleted successfully"})
+
+
+# ============================================================================
+# TAX INVOICES MODULE (State-wise Auto Numbering + Snapshot Persistence)
+# ============================================================================
+INVOICE_STATE_CONFIG = {
+    'KA': {'state': 'Karnataka', 'prefix': 'RGSKA', 'baseline_seq': 13},
+    'AP': {'state': 'Andhra Pradesh', 'prefix': 'RGSAP', 'baseline_seq': 48},
+    'TG': {'state': 'Telangana', 'prefix': 'RGSTG', 'baseline_seq': 46},
+}
+
+_TAX_INVOICE_TABLE_READY = False
+
+
+def ensure_tax_invoices_table():
+    global _TAX_INVOICE_TABLE_READY
+    if _TAX_INVOICE_TABLE_READY:
+        return
+    with connection.cursor() as cur:
+        cur.execute("""
+            CREATE TABLE IF NOT EXISTS tax_invoices (
+                id BIGSERIAL PRIMARY KEY,
+                hub_id BIGINT REFERENCES hubs(id) ON DELETE SET NULL,
+                hub_name VARCHAR(255) NOT NULL,
+                state VARCHAR(100) NOT NULL,
+                state_code VARCHAR(10) NOT NULL,
+                invoice_prefix VARCHAR(20) NOT NULL,
+                sequence_number INTEGER NOT NULL,
+                invoice_number VARCHAR(50) NOT NULL UNIQUE,
+                billing_month VARCHAR(7) NOT NULL,
+                billing_period VARCHAR(80) NOT NULL,
+                bill_date DATE NOT NULL,
+                invoice_for VARCHAR(100) DEFAULT 'OSH',
+                line_description TEXT NOT NULL,
+                notes TEXT,
+                hsn_code VARCHAR(30) DEFAULT '998599',
+                billed_to_name VARCHAR(255) DEFAULT 'Flipkart India Private Limited',
+                billed_to_address TEXT NOT NULL,
+                billed_to_state VARCHAR(100) NOT NULL,
+                billed_to_pincode VARCHAR(20) NOT NULL,
+                billed_to_gstin VARCHAR(30) NOT NULL,
+                vendor_name VARCHAR(255) DEFAULT 'RGS Enterprises',
+                vendor_address TEXT NOT NULL,
+                vendor_state VARCHAR(100) NOT NULL,
+                vendor_pincode VARCHAR(20) NOT NULL,
+                vendor_gstin VARCHAR(30) NOT NULL,
+                amount_before_tax NUMERIC(14,2) DEFAULT 0,
+                cgst_percent NUMERIC(5,2) DEFAULT 9,
+                cgst_amount NUMERIC(14,2) DEFAULT 0,
+                sgst_percent NUMERIC(5,2) DEFAULT 9,
+                sgst_amount NUMERIC(14,2) DEFAULT 0,
+                igst_percent NUMERIC(5,2) DEFAULT 0,
+                igst_amount NUMERIC(14,2) DEFAULT 0,
+                total_gst_amount NUMERIC(14,2) DEFAULT 0,
+                total_amount_after_tax NUMERIC(14,2) DEFAULT 0,
+                grand_total_rounded NUMERIC(14,2) DEFAULT 0,
+                pan_number VARCHAR(30) DEFAULT 'FLAPS7309C',
+                bank_name VARCHAR(120) DEFAULT 'CANARA BANK',
+                bank_account VARCHAR(60) DEFAULT '120042240312',
+                ifsc_code VARCHAR(30) DEFAULT 'CNRB0008642',
+                status VARCHAR(30) DEFAULT 'GENERATED',
+                created_at TIMESTAMPTZ DEFAULT NOW(),
+                updated_at TIMESTAMPTZ DEFAULT NOW()
+            );
+            CREATE INDEX IF NOT EXISTS idx_tax_invoices_state_month ON tax_invoices (state_code, billing_month);
+        """)
+    _TAX_INVOICE_TABLE_READY = True
+
+
+def normalize_invoice_state(raw_state):
+    s = (raw_state or '').strip().lower()
+    if s in ('ka', 'karnataka', 'rgska'):
+        return 'KA'
+    if s in ('ap', 'andhra pradesh', 'andhra', 'rgsap'):
+        return 'AP'
+    if s in ('tg', 'ts', 'telangana', 'rgstg'):
+        return 'TG'
+    if 'karnataka' in s:
+        return 'KA'
+    if 'andhra' in s:
+        return 'AP'
+    return 'TG'
+
+
+def get_next_invoice_number(state_input):
+    ensure_tax_invoices_table()
+    state_code = normalize_invoice_state(state_input)
+    cfg = INVOICE_STATE_CONFIG[state_code]
+    max_seq = TaxInvoice.objects.filter(state_code=state_code).aggregate(Max('sequence_number')).get('sequence_number__max')
+    next_seq = max(int(max_seq or 0), cfg['baseline_seq']) + 1
+    invoice_number = f"{cfg['prefix']}{next_seq:04d}"
+    while TaxInvoice.objects.filter(invoice_number=invoice_number).exists():
+        next_seq += 1
+        invoice_number = f"{cfg['prefix']}{next_seq:04d}"
+    return {
+        'stateCode': state_code,
+        'state': cfg['state'],
+        'prefix': cfg['prefix'],
+        'sequenceNumber': next_seq,
+        'nextInvoiceNumber': invoice_number,
+    }
+
+
+def _to_decimal(val, default='0'):
+    if val is None or str(val).strip() == '':
+        return Decimal(default)
+    return Decimal(str(val))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def tax_invoice_next_number_view(request):
+    state_param = request.GET.get('state', 'Telangana')
+    return api_success(get_next_invoice_number(state_param))
+
+
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
+def tax_invoices_view(request):
+    ensure_tax_invoices_table()
+
+    if request.method == 'GET':
+        qs = TaxInvoice.objects.all().order_by('-bill_date', '-id')
+        state_param = request.GET.get('state')
+        month_param = request.GET.get('billingMonth') or request.GET.get('month')
+        hub_id = request.GET.get('hubId')
+        if state_param and state_param.upper() != 'ALL':
+            qs = qs.filter(state_code=normalize_invoice_state(state_param))
+        if month_param:
+            qs = qs.filter(billing_month=month_param)
+        if hub_id:
+            qs = qs.filter(hub_id=hub_id)
+        return api_success(TaxInvoiceSerializer(qs, many=True).data)
+
+    data = request.data.copy()
+    state_code = normalize_invoice_state(data.get('stateCode') or data.get('state'))
+    cfg = INVOICE_STATE_CONFIG[state_code]
+    data['stateCode'] = state_code
+    data['state'] = cfg['state']
+    data['invoicePrefix'] = cfg['prefix']
+
+    amount_before = _to_decimal(data.get('amountBeforeTax'))
+    cgst_pct = _to_decimal(data.get('cgstPercent'), '9')
+    sgst_pct = _to_decimal(data.get('sgstPercent'), '9')
+    igst_pct = _to_decimal(data.get('igstPercent'), '0')
+
+    cgst_amt = _to_decimal(data.get('cgstAmount')) if data.get('cgstAmount') not in (None, '') else ((amount_before * cgst_pct) / Decimal('100')).quantize(Decimal('0.01'))
+    sgst_amt = _to_decimal(data.get('sgstAmount')) if data.get('sgstAmount') not in (None, '') else ((amount_before * sgst_pct) / Decimal('100')).quantize(Decimal('0.01'))
+    igst_amt = _to_decimal(data.get('igstAmount')) if data.get('igstAmount') not in (None, '') else ((amount_before * igst_pct) / Decimal('100')).quantize(Decimal('0.01'))
+    total_gst = _to_decimal(data.get('totalGstAmount')) if data.get('totalGstAmount') not in (None, '') else (cgst_amt + sgst_amt + igst_amt).quantize(Decimal('0.01'))
+    total_after = _to_decimal(data.get('totalAmountAfterTax')) if data.get('totalAmountAfterTax') not in (None, '') else (amount_before + total_gst).quantize(Decimal('0.01'))
+    grand_total = _to_decimal(data.get('grandTotalRounded')) if data.get('grandTotalRounded') not in (None, '') else Decimal(str(round(total_after)))
+
+    data['amountBeforeTax'] = amount_before
+    data['cgstPercent'] = cgst_pct
+    data['cgstAmount'] = cgst_amt
+    data['sgstPercent'] = sgst_pct
+    data['sgstAmount'] = sgst_amt
+    data['igstPercent'] = igst_pct
+    data['igstAmount'] = igst_amt
+    data['totalGstAmount'] = total_gst
+    data['totalAmountAfterTax'] = total_after
+    data['grandTotalRounded'] = grand_total
+
+    with transaction.atomic():
+        requested_num = str(data.get('invoiceNumber') or '').strip().upper()
+        if not requested_num or requested_num == 'AUTO':
+            next_info = get_next_invoice_number(state_code)
+            data['invoiceNumber'] = next_info['nextInvoiceNumber']
+            data['sequenceNumber'] = next_info['sequenceNumber']
+        else:
+            if TaxInvoice.objects.filter(invoice_number=requested_num).exists():
+                return api_error(f"Invoice number '{requested_num}' already exists. Use the next available number.")
+            match = re.search(r'(\d+)$', requested_num)
+            if match:
+                data['sequenceNumber'] = int(match.group(1))
+            else:
+                next_info = get_next_invoice_number(state_code)
+                data['sequenceNumber'] = next_info['sequenceNumber']
+            data['invoiceNumber'] = requested_num
+
+        serializer = TaxInvoiceSerializer(data=data)
+        if serializer.is_valid():
+            saved = serializer.save()
+            return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice generated and saved.", status_code=status.HTTP_201_CREATED)
+        return api_error("Validation error", errors=serializer.errors)
+
+
+@api_view(['GET', 'PUT', 'DELETE'])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
+def tax_invoice_detail_view(request, pk):
+    ensure_tax_invoices_table()
+    try:
+        obj = TaxInvoice.objects.get(pk=pk)
+    except TaxInvoice.DoesNotExist:
+        return api_error("Tax invoice not found", status_code=status.HTTP_404_NOT_FOUND)
+
+    if request.method == 'GET':
+        return api_success(TaxInvoiceSerializer(obj).data)
+
+    if request.method == 'DELETE':
+        obj.delete()
+        return api_success({"message": "Tax invoice deleted successfully"})
+
+    data = request.data.copy()
+    if 'state' in data or 'stateCode' in data:
+        state_code = normalize_invoice_state(data.get('stateCode') or data.get('state'))
+        cfg = INVOICE_STATE_CONFIG[state_code]
+        data['stateCode'] = state_code
+        data['state'] = cfg['state']
+        data['invoicePrefix'] = cfg['prefix']
+
+    if 'invoiceNumber' in data:
+        req_num = str(data.get('invoiceNumber') or '').strip().upper()
+        if req_num and req_num != obj.invoice_number and TaxInvoice.objects.filter(invoice_number=req_num).exclude(pk=obj.pk).exists():
+            return api_error(f"Invoice number '{req_num}' already exists.")
+        if req_num:
+            data['invoiceNumber'] = req_num
+            match = re.search(r'(\d+)$', req_num)
+            if match:
+                data['sequenceNumber'] = int(match.group(1))
+
+    serializer = TaxInvoiceSerializer(obj, data=data, partial=True)
+    if serializer.is_valid():
+        saved = serializer.save(updated_at=timezone.now())
+        return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice updated.")
+    return api_error("Validation error", errors=serializer.errors)
 
 
 @api_view(['GET', 'POST'])

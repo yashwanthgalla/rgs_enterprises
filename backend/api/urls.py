@@ -39,6 +39,8 @@ urlpatterns = [
     path('hubs/<str:pk>/', views.godown_detail_view, name='hub_detail_slash'),
     path('hubs/<str:pk>/reveal-cctv-password', views.reveal_cctv_password_view, name='reveal_hub_cctv_password'),
     path('hubs/<str:pk>/reveal-cctv-password/', views.reveal_cctv_password_view, name='reveal_hub_cctv_password_slash'),
+    path('hubs/<str:pk>/cctv/reveal', views.reveal_cctv_password_view, name='hub_cctv_reveal'),
+    path('hubs/<str:pk>/cctv/reveal/', views.reveal_cctv_password_view, name='hub_cctv_reveal_slash'),
     path('hubs/<str:pk>/summary', views.godown_summary_view, name='hub_summary'),
     path('hubs/<str:pk>/summary/', views.godown_summary_view, name='hub_summary_slash'),
 
@@ -55,6 +57,8 @@ urlpatterns = [
     path('godowns/<str:pk>/', views.godown_detail_view, name='godown_detail_slash'),
     path('godowns/<str:pk>/reveal-cctv-password', views.reveal_cctv_password_view, name='reveal_cctv_password'),
     path('godowns/<str:pk>/reveal-cctv-password/', views.reveal_cctv_password_view, name='reveal_cctv_password_slash'),
+    path('godowns/<str:pk>/cctv/reveal', views.reveal_cctv_password_view, name='godown_cctv_reveal'),
+    path('godowns/<str:pk>/cctv/reveal/', views.reveal_cctv_password_view, name='godown_cctv_reveal_slash'),
     path('godowns/<str:pk>/summary', views.godown_summary_view, name='godown_summary'),
     path('godowns/<str:pk>/summary/', views.godown_summary_view, name='godown_summary_slash'),
 
@@ -67,6 +71,14 @@ urlpatterns = [
     path('finance/total-revenue/<int:pk>', views.finance_total_revenue_detail_view, name='finance_total_revenue_detail'),
     path('finance/rent', views.finance_rent_view, name='finance_rent'),
     path('finance/rent/<int:pk>', views.finance_rent_detail_view, name='finance_rent_detail'),
+
+    # Tax Invoices
+    path('finance/tax-invoices', views.tax_invoices_view, name='tax_invoices'),
+    path('finance/tax-invoices/', views.tax_invoices_view, name='tax_invoices_slash'),
+    path('finance/tax-invoices/next-number', views.tax_invoice_next_number_view, name='tax_invoice_next_number'),
+    path('finance/tax-invoices/next-number/', views.tax_invoice_next_number_view, name='tax_invoice_next_number_slash'),
+    path('finance/tax-invoices/<int:pk>', views.tax_invoice_detail_view, name='tax_invoice_detail'),
+    path('finance/tax-invoices/<int:pk>/', views.tax_invoice_detail_view, name='tax_invoice_detail_slash'),
 
     # Rent entries
     path('rent-entries', views.rent_entries_view, name='rent_entries'),

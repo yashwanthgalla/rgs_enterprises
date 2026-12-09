@@ -1,4 +1,5 @@
 import React, { InputHTMLAttributes, TextareaHTMLAttributes, SelectHTMLAttributes } from 'react';
+import { AlertCircle } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -7,6 +8,7 @@ interface FormFieldProps {
   error?: string;
   hint?: string;
   required?: boolean;
+  htmlFor?: string;
   children: React.ReactNode;
   className?: string;
 }
@@ -16,40 +18,59 @@ export const FormField: React.FC<FormFieldProps> = ({
   error,
   hint,
   required,
+  htmlFor,
   children,
   className,
 }) => {
   return (
     <div className={twMerge('flex flex-col gap-1.5', className)}>
       {label && (
-        <label className="text-xs font-semibold uppercase tracking-wider text-[#4B5563] dark:text-gray-300">
-          {label} {required && <span className="text-[#0071E3]">*</span>}
+        <label
+          htmlFor={htmlFor}
+          className="text-[13px] leading-[18px] font-medium text-text"
+        >
+          {label} {required && <span className="text-accent" aria-hidden="true">*</span>}
         </label>
       )}
       {children}
       {hint && !error && (
-        <span className="text-xs text-[#6B7280] dark:text-gray-400">{hint}</span>
+        <span className="text-[12px] leading-[16px] text-muted">{hint}</span>
       )}
       {error && (
-        <span className="text-xs text-[#DC2626] dark:text-red-400 font-medium">{error}</span>
+        <span
+          role="alert"
+          className="inline-flex items-center gap-1.5 text-[12px] leading-[16px] text-status-danger font-medium"
+        >
+          <AlertCircle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+          <span>{error}</span>
+        </span>
       )}
     </div>
   );
 };
 
+const baseFieldStyles =
+  'w-full px-4 text-[14px] leading-[20px] font-normal bg-surface-raised border border-border-ink text-text placeholder:text-faint outline-none transition-all duration-150 ease-out hover:border-border-ink focus:border-border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-surface-sunken';
+
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
+  pill?: boolean;
 }
 
 export const Input = React.forwardRef<HTMLInputElement, InputProps>(
-  ({ className, error, ...props }, ref) => {
+  ({ className, error, pill, type, ...props }, ref) => {
+    const isPill = pill ?? type === 'search';
     return (
       <input
         ref={ref}
+        type={type}
+        aria-invalid={error || undefined}
         className={twMerge(
           clsx(
-            'w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-white/[0.05] border border-[#D1D5DB] dark:border-white/10 text-[#111827] dark:text-gray-100 placeholder:text-[#9CA3AF] dark:placeholder:text-gray-500 outline-none transition-all duration-150 focus:border-[#0071E3] focus:ring-2 focus:ring-[#0071E3]/20 disabled:opacity-50 disabled:cursor-not-allowed',
-            error && 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]',
+            baseFieldStyles,
+            'h-12 touch-target-md',
+            isPill ? 'rounded-pill' : 'rounded-[16px]',
+            error && 'border-status-danger focus:border-status-danger focus-visible:ring-status-danger',
             className
           )
         )}
@@ -69,10 +90,12 @@ export const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
     return (
       <textarea
         ref={ref}
+        aria-invalid={error || undefined}
         className={twMerge(
           clsx(
-            'w-full p-3.5 rounded-xl text-xs bg-white dark:bg-white/[0.05] border border-[#D1D5DB] dark:border-white/10 text-[#111827] dark:text-gray-100 placeholder:text-[#9CA3AF] dark:placeholder:text-gray-500 outline-none transition-all duration-150 focus:border-[#0071E3] focus:ring-2 focus:ring-[#0071E3]/20 disabled:opacity-50 disabled:cursor-not-allowed',
-            error && 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]',
+            baseFieldStyles,
+            'rounded-[16px] py-3 min-h-[96px]',
+            error && 'border-status-danger focus:border-status-danger focus-visible:ring-status-danger',
             className
           )
         )}
@@ -92,10 +115,12 @@ export const Select = React.forwardRef<HTMLSelectElement, SelectProps>(
     return (
       <select
         ref={ref}
+        aria-invalid={error || undefined}
         className={twMerge(
           clsx(
-            'w-full px-3.5 py-2.5 rounded-xl text-xs bg-white dark:bg-[#1E293B] border border-[#D1D5DB] dark:border-white/10 text-[#111827] dark:text-gray-100 outline-none transition-all duration-150 focus:border-[#0071E3] focus:ring-2 focus:ring-[#0071E3]/20 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer',
-            error && 'border-[#DC2626] dark:border-red-500 focus:border-[#DC2626]',
+            baseFieldStyles,
+            'h-12 rounded-[16px] touch-target-md cursor-pointer',
+            error && 'border-status-danger focus:border-status-danger focus-visible:ring-status-danger',
             className
           )
         )}

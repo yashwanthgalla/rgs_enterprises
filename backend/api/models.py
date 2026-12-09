@@ -305,3 +305,61 @@ class AppSettings(models.Model):
     class Meta:
         managed = False
         db_table = 'app_settings'
+
+
+class TaxInvoice(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    hub = models.ForeignKey(Godown, on_delete=models.SET_NULL, null=True, blank=True, related_name='tax_invoices', db_column='hub_id')
+    hub_name = models.CharField(max_length=255)
+    state = models.CharField(max_length=100)
+    state_code = models.CharField(max_length=10)
+    invoice_prefix = models.CharField(max_length=20)
+    sequence_number = models.IntegerField()
+    invoice_number = models.CharField(max_length=50, unique=True)
+    billing_month = models.CharField(max_length=7)
+    billing_period = models.CharField(max_length=80)
+    bill_date = models.DateField()
+    invoice_for = models.CharField(max_length=100, default='OSH')
+    line_description = models.TextField()
+    notes = models.TextField(blank=True, null=True)
+    hsn_code = models.CharField(max_length=30, default='998599')
+
+    billed_to_name = models.CharField(max_length=255, default='Flipkart India Private Limited')
+    billed_to_address = models.TextField()
+    billed_to_state = models.CharField(max_length=100)
+    billed_to_pincode = models.CharField(max_length=20)
+    billed_to_gstin = models.CharField(max_length=30)
+
+    vendor_name = models.CharField(max_length=255, default='RGS Enterprises')
+    vendor_address = models.TextField()
+    vendor_state = models.CharField(max_length=100)
+    vendor_pincode = models.CharField(max_length=20)
+    vendor_gstin = models.CharField(max_length=30)
+
+    amount_before_tax = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    cgst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=9)
+    cgst_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    sgst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=9)
+    sgst_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    igst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    igst_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    total_gst_amount = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    total_amount_after_tax = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+    grand_total_rounded = models.DecimalField(max_digits=14, decimal_places=2, default=0)
+
+    pan_number = models.CharField(max_length=30, default='FLAPS7309C')
+    bank_name = models.CharField(max_length=120, default='CANARA BANK')
+    bank_account = models.CharField(max_length=60, default='120042240312')
+    ifsc_code = models.CharField(max_length=30, default='CNRB0008642')
+    status = models.CharField(max_length=30, default='GENERATED')
+
+    created_at = models.DateTimeField(default=timezone.now)
+    updated_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'tax_invoices'
+
+    def __str__(self):
+        return f"{self.invoice_number} - {self.hub_name} ({self.billing_month})"
+

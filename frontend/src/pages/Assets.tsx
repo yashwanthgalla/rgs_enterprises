@@ -3,20 +3,18 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { queryClient, STALE_TIMES } from '../api/queryClient';
 import { queryKeys } from '../api/queryKeys';
 import {
-  Wrench,
   Search,
   Plus,
-  ShieldAlert,
   Calendar,
   Building,
   Trash2,
-  CheckCircle2,
   AlertTriangle,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { DatePickerField } from '../components/ui/DatePickerField';
 import { FormField, Input, Select, Textarea } from '../components/ui/Input';
 import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
@@ -141,11 +139,11 @@ export const Assets: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            Assets & Infrastructure Register
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
+            Assets &amp; <span className="font-normal">Infrastructure</span>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-            CCTV cameras, fire extinguishers, high-bay lights, generators, and equipment warranties
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
+            CCTV cameras, fire extinguishers, electrical equipment, IT, generators, and warranties
           </p>
         </div>
 
@@ -164,23 +162,24 @@ export const Assets: React.FC = () => {
             });
             setIsModalOpen(true);
           }}
-          icon={<Plus className="w-4 h-4" />}
-          className="rounded-xl shadow-apple-sm"
+          icon={<Plus className="w-4 h-4" aria-hidden="true" />}
         >
           Add Equipment
         </Button>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center gap-3">
+      <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
         <div className="relative flex-1 w-full">
           <Input
+            type="search"
+            pill
             placeholder="Search by equipment name, serial number, or warehouse..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            className="pl-11"
           />
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
         </div>
 
         <Select
@@ -201,11 +200,11 @@ export const Assets: React.FC = () => {
 
       {/* Assets Grid */}
       {loading ? (
-        <div className="py-16 text-center text-xs text-gray-400">
+        <div className="py-16 text-center text-[13px] text-muted">
           Loading equipment assets...
         </div>
       ) : filteredAssets.length === 0 ? (
-        <Card className="p-10 text-center text-xs text-gray-400">
+        <Card className="p-10 text-center text-[13px] text-muted">
           No equipment records found. Log your safety infrastructure.
         </Card>
       ) : (
@@ -213,22 +212,22 @@ export const Assets: React.FC = () => {
           {filteredAssets.map((asset) => (
             <Card key={asset.id} className="p-5 flex flex-col justify-between">
               <div>
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">{asset.name}</h3>
-                    <p className="text-xs text-apple-accent font-medium mt-0.5">{asset.category}</p>
+                    <h3 className="font-display font-bold text-[16px] leading-[24px] text-text">{asset.name}</h3>
+                    <p className="text-[12px] text-brand font-semibold mt-0.5">{asset.category}</p>
                   </div>
                   <Badge
-                    variant={asset.status === 'OPERATIONAL' ? 'success' : asset.status === 'NEEDS_REPAIR' ? 'warning' : 'danger'}
+                    variant={asset.status === 'OPERATIONAL' ? 'active' : asset.status === 'NEEDS_REPAIR' ? 'maint' : 'danger'}
                     size="sm"
                   >
                     {asset.status}
                   </Badge>
                 </div>
 
-                <div className="mt-4 space-y-1.5 text-xs text-gray-600 dark:text-gray-300">
+                <div className="mt-4 space-y-1.5 text-[13px] leading-[18px] text-muted">
                   <p className="flex items-center gap-2">
-                    <Building className="w-3.5 h-3.5 text-gray-400" />
+                    <Building className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
                     <span>
                       {asset.godownId
                         ? `[${asset.godownCode || (godowns.find((g) => g.id === asset.godownId)?.code) || `Hub #${asset.godownId}`}] ${asset.godownName || (godowns.find((g) => g.id === asset.godownId)?.erpName) || ''}`
@@ -236,38 +235,40 @@ export const Assets: React.FC = () => {
                     </span>
                   </p>
                   {asset.serialNumber && (
-                    <p className="text-gray-400 font-mono text-[11px]">
+                    <p className="text-faint font-mono text-[12px]">
                       S/N: {asset.serialNumber}
                     </p>
                   )}
                   {asset.warrantyExpiry && (
-                    <p className="flex items-center gap-1.5 text-gray-500">
-                      <Calendar className="w-3.5 h-3.5 text-gray-400" />
+                    <p className="flex items-center gap-1.5 text-muted">
+                      <Calendar className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
                       <span>Warranty Expiry: {asset.warrantyExpiry}</span>
                     </p>
                   )}
                   {asset.notes && (
-                    <p className="mt-2 text-gray-400 italic text-[11px]">
+                    <p className="mt-2 text-faint italic text-[12px]">
                       {asset.notes}
                     </p>
                   )}
                 </div>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+              <div className="mt-5 pt-3 border-t border-border flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Cost</span>
-                  <span className="text-xs font-bold text-gray-900 dark:text-gray-100">
+                  <span className="text-[11px] text-muted uppercase tracking-wider block">Cost</span>
+                  <span className="font-display text-[15px] font-bold text-text tabular-nums">
                     {asset.purchaseCost ? formatCurrency(asset.purchaseCost) : 'N/A'}
                   </span>
                 </div>
 
                 <button
+                  type="button"
                   onClick={() => setAssetToDelete(asset)}
-                  className="p-1.5 rounded-lg text-gray-400 hover:text-apple-danger hover:bg-apple-danger/10 transition-colors"
+                  className="p-2 rounded-md text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors duration-120"
                   title="Delete asset"
+                  aria-label="Delete asset"
                 >
-                  <Trash2 className="w-3.5 h-3.5" />
+                  <Trash2 className="w-4 h-4" />
                 </button>
               </div>
             </Card>
@@ -345,18 +346,20 @@ export const Assets: React.FC = () => {
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Purchase Date">
-              <Input
-                type="date"
+              <DatePickerField
+                compact
                 value={formData.purchaseDate}
-                onChange={(e) => setFormData({ ...formData, purchaseDate: e.target.value })}
+                onChange={(val) => setFormData({ ...formData, purchaseDate: val })}
+                placeholder="Select purchase date"
               />
             </FormField>
 
             <FormField label="Warranty Expiry">
-              <Input
-                type="date"
+              <DatePickerField
+                compact
                 value={formData.warrantyExpiry}
-                onChange={(e) => setFormData({ ...formData, warrantyExpiry: e.target.value })}
+                onChange={(val) => setFormData({ ...formData, warrantyExpiry: val })}
+                placeholder="Select warranty expiry"
               />
             </FormField>
           </div>
@@ -380,8 +383,8 @@ export const Assets: React.FC = () => {
             />
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={submitting}>
@@ -400,25 +403,25 @@ export const Assets: React.FC = () => {
         maxWidth="md"
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-apple-danger/5 border border-apple-danger/20 flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-apple-danger/10 text-apple-danger shrink-0 mt-0.5">
-              <AlertTriangle className="w-5 h-5" />
+          <div className="p-4 rounded-lg bg-status-danger-bg border border-status-danger/25 flex items-start gap-3">
+            <div className="p-2 rounded-md bg-surface text-status-danger shrink-0 mt-0.5">
+              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <p className="text-[14px] font-semibold text-text">
                 Are you sure you want to delete this asset?
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-                You are about to delete <strong>{assetToDelete?.name}</strong> ({assetToDelete?.category})
+              <p className="text-[13px] text-muted leading-relaxed">
+                You are about to delete <strong className="text-text">{assetToDelete?.name}</strong> ({assetToDelete?.category})
                 {assetToDelete?.godownName ? ` assigned to ${assetToDelete.godownName}` : ''}. This record will be permanently removed.
               </p>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setAssetToDelete(null)}
               disabled={isDeleting}
             >
@@ -426,10 +429,10 @@ export const Assets: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={handleConfirmDeleteAsset}
               loading={isDeleting}
-              icon={<Trash2 className="w-4 h-4" />}
+              icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
             >
               Delete Asset
             </Button>

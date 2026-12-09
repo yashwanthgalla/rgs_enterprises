@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Video,
@@ -10,7 +10,6 @@ import {
   Copy,
   Check,
   Search,
-  Filter,
   RefreshCw,
   Edit,
   Warehouse,
@@ -18,7 +17,6 @@ import {
   Globe,
   User,
   ArrowRight,
-  ShieldAlert,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
@@ -64,7 +62,7 @@ export const Visualance: React.FC = () => {
   const [saving, setSaving] = useState(false);
   const [showEditPassword, setShowEditPassword] = useState(false);
 
-  const fetchGodowns = async (skipCache = false) => {
+  const fetchGodowns = useCallback(async (skipCache = false) => {
     setLoading(true);
     try {
       const res: any = await godownApi.getAll(0, 100, skipCache);
@@ -75,11 +73,11 @@ export const Visualance: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  };
+  }, [error]);
 
   useEffect(() => {
-    fetchGodowns();
-  }, []);
+    void fetchGodowns();
+  }, [fetchGodowns]);
 
   const handleCopy = (text: string, key: string, label: string) => {
     if (!text) return;
@@ -146,11 +144,11 @@ export const Visualance: React.FC = () => {
 
     setSaving(true);
     try {
-      await godownApi.update(editingHub.id, {
-        ...editingHub,
+      const trimmedPassword = editForm.cctvPassword.trim();
+      await godownApi.patch(editingHub.id, {
         cctvAccessUrl: editForm.cctvAccessUrl.trim() || null,
         cctvUsername: editForm.cctvUsername.trim() || null,
-        cctvPassword: editForm.cctvPassword.trim() || null,
+        ...(trimmedPassword !== '••••••••••••' ? { cctvPassword: trimmedPassword || null } : {}),
       });
 
       success(`CCTV details updated for ${editingHub.erpName || editingHub.name}`);
@@ -199,20 +197,23 @@ export const Visualance: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Top Header */}
+      {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2.5 rounded-2xl bg-[#0071E3]/10 text-[#0071E3] shadow-apple-sm">
-              <Video className="w-6 h-6" />
+          <div className="flex items-center gap-3">
+            <div className="w-11 h-11 rounded-pill bg-accent-soft text-accent flex items-center justify-center shrink-0">
+              <Video className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight text-[#111827] dark:text-gray-100 flex items-center gap-2">
-                <span>Visualance</span>
-                <Badge variant="neutral" size="sm" className="font-medium text-[11px]">
-                  CCTV Surveillance
+              <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text flex items-center gap-3 flex-wrap">
+                <span>
+                  CCTV <span className="font-normal">Visualance</span>
+                </span>
+                <Badge variant="dock" size="sm">
+                  Surveillance
                 </Badge>
               </h1>
-              <p className="text-xs text-[#6B7280] dark:text-gray-400 mt-0.5">
+              <p className="text-[14px] leading-[22px] text-muted mt-1">
                 Centralized CCTV surveillance monitoring, live feed access, NVR credentials, and camera configuration across all hubs
               </p>
             </div>
@@ -221,11 +222,10 @@ export const Visualance: React.FC = () => {
 
         <div className="flex items-center gap-2.5">
           <Button
-            variant="outline"
+            variant="secondary"
             size="sm"
             onClick={() => fetchGodowns(true)}
-            icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />}
-            className="rounded-xl shadow-apple-sm text-xs font-semibold"
+            icon={<RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />}
           >
             Refresh Feeds
           </Button>
@@ -234,77 +234,77 @@ export const Visualance: React.FC = () => {
 
       {/* KPI Stats Overview */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-5 flex flex-col border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
-            <span className="text-xs uppercase tracking-wider font-semibold text-[#6B7280]">
+        <Card className="p-5 lg:p-6 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <span className="text-[12px] leading-[16px] uppercase tracking-wider font-semibold text-muted">
               Total Facilities
             </span>
-            <div className="p-2 rounded-xl bg-[#0071E3]/10 text-[#0071E3]">
-              <Warehouse className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-md bg-brand-soft text-brand flex items-center justify-center">
+              <Warehouse className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div className="mt-4 flex-1 flex flex-col justify-between">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#111827]">
+            <div className="font-display text-[22px] sm:text-[24px] leading-[28px] font-semibold tracking-[-0.015em] text-text tabular-nums">
               {totalHubs}
             </div>
-            <div className="min-h-[1.25rem] flex items-center gap-2 mt-2 text-xs text-[#6B7280]">
+            <div className="min-h-[20px] flex items-center gap-2 mt-2 text-[12px] leading-[16px] text-muted">
               Total managed warehouse hubs
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 flex flex-col border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
-            <span className="text-xs uppercase tracking-wider font-semibold text-[#6B7280]">
+        <Card className="p-5 lg:p-6 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <span className="text-[12px] leading-[16px] uppercase tracking-wider font-semibold text-muted">
               CCTV Configured
             </span>
-            <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-600">
-              <ShieldCheck className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-md bg-status-active-bg text-status-active flex items-center justify-center">
+              <ShieldCheck className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div className="mt-4 flex-1 flex flex-col justify-between">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-emerald-600">
+            <div className="font-display text-[22px] sm:text-[24px] leading-[28px] font-semibold tracking-[-0.015em] text-status-active tabular-nums">
               {configuredCount}
             </div>
-            <div className="min-h-[1.25rem] flex items-center gap-2 mt-2 text-xs text-[#6B7280]">
+            <div className="min-h-[20px] flex items-center gap-2 mt-2 text-[12px] leading-[16px] text-muted tabular-nums">
               {totalHubs > 0 ? `${Math.round((configuredCount / totalHubs) * 100)}% coverage` : '0% coverage'}
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 flex flex-col border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
-            <span className="text-xs uppercase tracking-wider font-semibold text-[#6B7280]">
+        <Card className="p-5 lg:p-6 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <span className="text-[12px] leading-[16px] uppercase tracking-wider font-semibold text-muted">
               Live Feed Portals
             </span>
-            <div className="p-2 rounded-xl bg-[#0071E3]/10 text-[#0071E3]">
-              <Globe className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-md bg-brand-soft text-brand flex items-center justify-center">
+              <Globe className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div className="mt-4 flex-1 flex flex-col justify-between">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-[#0071E3]">
+            <div className="font-display text-[22px] sm:text-[24px] leading-[28px] font-semibold tracking-[-0.015em] text-brand tabular-nums">
               {liveUrlCount}
             </div>
-            <div className="min-h-[1.25rem] flex items-center gap-2 mt-2 text-xs text-[#6B7280]">
+            <div className="min-h-[20px] flex items-center gap-2 mt-2 text-[12px] leading-[16px] text-muted">
               Direct web / IP surveillance links
             </div>
           </div>
         </Card>
 
-        <Card className="p-5 flex flex-col border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm">
-          <div className="flex items-center justify-between pb-3 border-b border-[#F3F4F6]">
-            <span className="text-xs uppercase tracking-wider font-semibold text-[#6B7280]">
+        <Card className="p-5 lg:p-6 flex flex-col">
+          <div className="flex items-center justify-between pb-3 border-b border-border">
+            <span className="text-[12px] leading-[16px] uppercase tracking-wider font-semibold text-muted">
               Pending Setup
             </span>
-            <div className="p-2 rounded-xl bg-amber-500/10 text-amber-600">
-              <AlertTriangle className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-md bg-accent-soft text-accent flex items-center justify-center">
+              <AlertTriangle className="w-4 h-4" aria-hidden="true" />
             </div>
           </div>
           <div className="mt-4 flex-1 flex flex-col justify-between">
-            <div className="text-2xl sm:text-3xl font-bold tracking-tight text-amber-600">
+            <div className="font-display text-[22px] sm:text-[24px] leading-[28px] font-semibold tracking-[-0.015em] text-accent tabular-nums">
               {pendingCount}
             </div>
-            <div className="min-h-[1.25rem] flex items-center gap-2 mt-2 text-xs text-[#6B7280]">
+            <div className="min-h-[20px] flex items-center gap-2 mt-2 text-[12px] leading-[16px] text-muted">
               Awaiting camera credentials / IP
             </div>
           </div>
@@ -312,54 +312,53 @@ export const Visualance: React.FC = () => {
       </div>
 
       {/* Filter and Search Bar */}
-      <Card className="p-4 border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+      <Card className="p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
         <div className="relative flex-1">
-          <Search className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-gray-400" />
-          <input
-            type="text"
+          <Search className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-muted pointer-events-none" aria-hidden="true" />
+          <Input
+            type="search"
+            pill
             placeholder="Search by hub name, code, location, username, or camera IP..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-3.5 py-2 text-xs rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] focus:outline-none focus:ring-2 focus:ring-[#0071E3]/20 focus:border-[#0071E3] transition-all"
+            className="pl-11"
           />
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="flex items-center p-1 bg-[#F3F4F6] rounded-xl text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setStatusFilter('ALL')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                statusFilter === 'ALL'
-                  ? 'bg-white text-[#111827] shadow-apple-sm'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              All Hubs ({totalHubs})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('CONFIGURED')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                statusFilter === 'CONFIGURED'
-                  ? 'bg-white text-emerald-600 shadow-apple-sm'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Configured ({configuredCount})
-            </button>
-            <button
-              type="button"
-              onClick={() => setStatusFilter('PENDING')}
-              className={`px-3 py-1.5 rounded-lg transition-all ${
-                statusFilter === 'PENDING'
-                  ? 'bg-white text-amber-600 shadow-apple-sm'
-                  : 'text-[#6B7280] hover:text-[#111827]'
-              }`}
-            >
-              Pending ({pendingCount})
-            </button>
-          </div>
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
+          <button
+            type="button"
+            onClick={() => setStatusFilter('ALL')}
+            className={`h-10 px-4 rounded-pill text-[13px] font-medium transition-all duration-150 active:scale-[0.97] ${
+              statusFilter === 'ALL'
+                ? 'bg-brand text-brand-contrast shadow-sm'
+                : 'bg-surface-raised text-muted hover:text-text border border-border/70'
+            }`}
+          >
+            All Hubs ({totalHubs})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('CONFIGURED')}
+            className={`h-10 px-4 rounded-pill text-[13px] font-medium transition-all duration-150 active:scale-[0.97] ${
+              statusFilter === 'CONFIGURED'
+                ? 'bg-brand text-brand-contrast shadow-sm'
+                : 'bg-surface-raised text-muted hover:text-text border border-border/70'
+            }`}
+          >
+            Configured ({configuredCount})
+          </button>
+          <button
+            type="button"
+            onClick={() => setStatusFilter('PENDING')}
+            className={`h-10 px-4 rounded-pill text-[13px] font-medium transition-all duration-150 active:scale-[0.97] ${
+              statusFilter === 'PENDING'
+                ? 'bg-brand text-brand-contrast shadow-sm'
+                : 'bg-surface-raised text-muted hover:text-text border border-border/70'
+            }`}
+          >
+            Pending ({pendingCount})
+          </button>
         </div>
       </Card>
 
@@ -372,12 +371,12 @@ export const Visualance: React.FC = () => {
           <CardSkeleton />
         </div>
       ) : filteredHubs.length === 0 ? (
-        <Card className="p-12 text-center border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm">
-          <div className="w-12 h-12 rounded-2xl bg-gray-100 flex items-center justify-center mx-auto mb-3 text-gray-400">
-            <Video className="w-6 h-6" />
+        <Card className="p-12 text-center">
+          <div className="w-12 h-12 rounded-lg bg-surface-sunken flex items-center justify-center mx-auto mb-3 text-faint">
+            <Video className="w-6 h-6" aria-hidden="true" />
           </div>
-          <h3 className="text-sm font-bold text-gray-800">No Hubs Found</h3>
-          <p className="text-xs text-gray-500 mt-1 max-w-sm mx-auto">
+          <h3 className="font-display text-[16px] leading-[24px] font-bold text-text">No Hubs Found</h3>
+          <p className="text-[13px] leading-[18px] text-muted mt-1 max-w-sm mx-auto">
             {searchQuery
               ? `No facility matches "${searchQuery}". Try a different keyword.`
               : 'No facilities match the selected filter.'}
@@ -401,45 +400,42 @@ export const Visualance: React.FC = () => {
             return (
               <Card
                 key={hub.id}
-                className="p-5 border border-[#E5E7EB] bg-white rounded-2xl shadow-apple-sm flex flex-col justify-between hover:border-[#0071E3]/40 transition-all duration-150"
+                hoverable
+                className="p-5 lg:p-6 flex flex-col justify-between"
               >
                 <div>
                   {/* Card Header */}
-                  <div className="flex items-start justify-between pb-3.5 border-b border-[#F3F4F6] gap-3">
+                  <div className="flex items-start justify-between pb-3.5 border-b border-border gap-3">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
-                        <h2 className="text-base font-bold text-[#111827] truncate">
+                        <h2 className="font-display text-[18px] leading-[26px] font-bold text-text truncate">
                           {hub.erpName || hub.name}
                         </h2>
                         {hub.code && (
-                          <span className="px-2 py-0.5 rounded-lg text-[10px] font-semibold bg-[#0071E3]/10 text-[#0071E3]">
+                          <span className="px-2 py-0.5 rounded-md font-mono text-[12px] font-semibold bg-brand-soft text-brand">
                             {hub.code}
                           </span>
                         )}
                       </div>
-                      <p className="text-xs text-[#6B7280] mt-1 flex items-center gap-1.5 truncate">
+                      <p className="text-[13px] leading-[18px] text-muted mt-1 flex items-center gap-1.5 truncate">
                         <span>{hub.location || hub.address || hub.city || 'Hub Facility'}</span>
-                        {hub.city && <span className="text-gray-300">•</span>}
-                        {hub.city && <span className="font-medium text-gray-700">{hub.city}</span>}
+                        {hub.city && <span className="text-faint">•</span>}
+                        {hub.city && <span className="font-medium text-text">{hub.city}</span>}
                       </p>
                     </div>
 
                     <div className="shrink-0 flex items-center gap-2">
-                      <Badge
-                        variant={hasCctv ? 'success' : 'warning'}
-                        size="sm"
-                        className="font-semibold text-[11px]"
-                      >
+                      <Badge variant={hasCctv ? 'active' : 'maint'} size="sm">
                         {hasCctv ? 'CCTV Online' : 'Pending'}
                       </Badge>
                     </div>
                   </div>
 
                   {/* CCTV Stream / Access Portal URL */}
-                  <div className="mt-4 p-3.5 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB] space-y-2">
+                  <div className="mt-4 p-4 rounded-lg bg-surface-raised border border-border/70 space-y-2">
                     <div className="flex items-center justify-between">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280] flex items-center gap-1.5">
-                        <Globe className="w-3.5 h-3.5 text-[#0071E3]" />
+                      <span className="text-[11px] leading-[16px] font-medium uppercase tracking-wider text-muted flex items-center gap-1.5">
+                        <Globe className="w-3.5 h-3.5 text-accent" aria-hidden="true" />
                         <span>CCTV Access URL / IP</span>
                       </span>
                       {hub.cctvAccessUrl && (
@@ -447,11 +443,12 @@ export const Visualance: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => handleCopy(hub.cctvAccessUrl || '', urlCopyKey, 'CCTV URL')}
-                            className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-200 transition-colors"
+                            className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors duration-150"
                             title="Copy CCTV Access URL"
+                            aria-label="Copy CCTV Access URL"
                           >
                             {copiedKeys[urlCopyKey] ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check className="w-3.5 h-3.5 text-status-active" />
                             ) : (
                               <Copy className="w-3.5 h-3.5" />
                             )}
@@ -462,30 +459,29 @@ export const Visualance: React.FC = () => {
 
                     {hub.cctvAccessUrl ? (
                       <div className="flex items-center justify-between gap-3">
-                        <code className="text-xs font-mono font-semibold text-gray-800 truncate block">
+                        <code className="text-[13px] font-mono font-medium text-text truncate block">
                           {hub.cctvAccessUrl}
                         </code>
                         <a
                           href={formattedUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0071E3] hover:bg-[#0071E3]/90 text-white text-xs font-semibold shadow-apple-sm shrink-0 transition-colors"
+                          className="inline-flex items-center gap-1.5 h-9 px-4 rounded-pill bg-brand hover:bg-brand-hover text-brand-contrast text-[12px] font-medium shrink-0 transition-all duration-150 active:scale-[0.97]"
                         >
                           <span>Open Feed</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
+                          <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                         </a>
                       </div>
                     ) : (
-                      <div className="flex items-center justify-between py-1 text-xs text-amber-700">
-                        <span className="italic flex items-center gap-1.5">
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
+                      <div className="flex items-center justify-between py-1 text-[13px] text-status-maint">
+                        <span className="flex items-center gap-1.5">
+                          <AlertTriangle className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
                           No access URL or IP configured
                         </span>
                         <Button
                           variant="ghost"
                           size="sm"
                           onClick={() => openEditModal(hub)}
-                          className="text-xs text-[#0071E3] font-semibold h-7 px-2"
                         >
                           + Configure URL
                         </Button>
@@ -495,25 +491,25 @@ export const Visualance: React.FC = () => {
 
                   {/* Credentials Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                    {/* Username */}
-                    <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280] block mb-1 flex items-center gap-1">
-                        <User className="w-3 h-3" />
+                    <div className="p-3.5 rounded-lg bg-surface-raised border border-border/70">
+                      <span className="text-[11px] leading-[16px] font-medium uppercase tracking-wider text-muted mb-1 flex items-center gap-1">
+                        <User className="w-3 h-3" aria-hidden="true" />
                         <span>Username</span>
                       </span>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-semibold text-[#111827] truncate">
-                          {hub.cctvUsername || <span className="text-gray-400 font-sans italic">Not set</span>}
+                        <span className="text-[13px] font-mono font-medium text-text truncate">
+                          {hub.cctvUsername || <span className="text-faint font-sans italic">Not set</span>}
                         </span>
                         {hub.cctvUsername && (
                           <button
                             type="button"
                             onClick={() => handleCopy(hub.cctvUsername || '', userCopyKey, 'Username')}
-                            className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-200 transition-colors shrink-0"
+                            className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors duration-150 shrink-0"
                             title="Copy Username"
+                            aria-label="Copy Username"
                           >
                             {copiedKeys[userCopyKey] ? (
-                              <Check className="w-3.5 h-3.5 text-emerald-600" />
+                              <Check className="w-3.5 h-3.5 text-status-active" />
                             ) : (
                               <Copy className="w-3.5 h-3.5" />
                             )}
@@ -522,21 +518,18 @@ export const Visualance: React.FC = () => {
                       </div>
                     </div>
 
-                    {/* Password */}
-                    <div className="p-3 rounded-xl bg-[#F9FAFB] border border-[#E5E7EB]">
+                    <div className="p-3.5 rounded-lg bg-surface-raised border border-border/70">
                       <div className="flex items-center justify-between mb-1">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-[#6B7280] flex items-center gap-1">
-                          <Lock className="w-3 h-3" />
+                        <span className="text-[11px] leading-[16px] font-medium uppercase tracking-wider text-muted flex items-center gap-1">
+                          <Lock className="w-3 h-3" aria-hidden="true" />
                           <span>Password</span>
                         </span>
                         {!isAdmin && (
-                          <span className="text-[9px] px-1.5 py-0.5 font-semibold text-amber-700 bg-amber-100 rounded">
-                            Admin Only
-                          </span>
+                          <Badge variant="maint" size="sm">Admin Only</Badge>
                         )}
                       </div>
                       <div className="flex items-center justify-between gap-2">
-                        <span className="text-xs font-mono font-semibold text-[#111827] truncate">
+                        <span className="text-[13px] font-mono font-medium text-text truncate">
                           {hub.cctvPassword || (hub as any).hasCctvPassword ? (
                             isPasswordVisible ? (
                               revealedPasswords[hub.id] || hub.cctvPassword || '••••••••••••'
@@ -544,7 +537,7 @@ export const Visualance: React.FC = () => {
                               '••••••••••••'
                             )
                           ) : (
-                            <span className="text-gray-400 font-sans italic">Not set</span>
+                            <span className="text-faint font-sans italic">Not set</span>
                           )}
                         </span>
                         {(hub.cctvPassword || (hub as any).hasCctvPassword) && (
@@ -552,7 +545,7 @@ export const Visualance: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handlePasswordAction(hub, 'view')}
-                              className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-200 transition-colors"
+                              className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors duration-150"
                               title={
                                 !isAdmin
                                   ? 'Protected: Only Administrators can view passwords'
@@ -562,9 +555,9 @@ export const Visualance: React.FC = () => {
                               }
                             >
                               {!isAdmin ? (
-                                <Lock className="w-3.5 h-3.5 text-gray-400" />
+                                <Lock className="w-3.5 h-3.5 text-faint" />
                               ) : isPasswordVisible ? (
-                                <EyeOff className="w-3.5 h-3.5 text-[#0071E3]" />
+                                <EyeOff className="w-3.5 h-3.5 text-brand" />
                               ) : (
                                 <Eye className="w-3.5 h-3.5" />
                               )}
@@ -572,7 +565,7 @@ export const Visualance: React.FC = () => {
                             <button
                               type="button"
                               onClick={() => handlePasswordAction(hub, 'copy')}
-                              className="p-1 text-gray-400 hover:text-gray-600 rounded-lg hover:bg-gray-200 transition-colors"
+                              className="w-7 h-7 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors duration-150"
                               title={
                                 !isAdmin
                                   ? 'Protected: Only Administrators can copy passwords'
@@ -580,7 +573,7 @@ export const Visualance: React.FC = () => {
                               }
                             >
                               {copiedKeys[pwdCopyKey] ? (
-                                <Check className="w-3.5 h-3.5 text-emerald-600" />
+                                <Check className="w-3.5 h-3.5 text-status-active" />
                               ) : (
                                 <Copy className="w-3.5 h-3.5" />
                               )}
@@ -593,13 +586,12 @@ export const Visualance: React.FC = () => {
                 </div>
 
                 {/* Card Actions Footer */}
-                <div className="pt-4 mt-4 border-t border-[#F3F4F6] flex items-center justify-between gap-2">
+                <div className="pt-4 mt-4 border-t border-border flex items-center justify-between gap-2">
                   <Button
-                    variant="outline"
+                    variant="secondary"
                     size="sm"
                     onClick={() => openEditModal(hub)}
-                    icon={<Edit className="w-3.5 h-3.5" />}
-                    className="rounded-xl text-xs font-medium"
+                    icon={<Edit className="w-3.5 h-3.5" aria-hidden="true" />}
                   >
                     Edit Credentials
                   </Button>
@@ -607,8 +599,7 @@ export const Visualance: React.FC = () => {
                     variant="ghost"
                     size="sm"
                     onClick={() => navigate(`/hubs/${hub.id}`)}
-                    icon={<ArrowRight className="w-3.5 h-3.5" />}
-                    className="rounded-xl text-xs text-gray-600 hover:text-gray-900 font-medium"
+                    icon={<ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />}
                   >
                     View Hub
                   </Button>
@@ -627,11 +618,11 @@ export const Visualance: React.FC = () => {
         maxWidth="lg"
       >
         <form onSubmit={handleSaveCctv} className="space-y-4">
-          <div className="p-3.5 rounded-xl bg-[#0071E3]/5 border border-[#0071E3]/15 text-xs text-gray-700 dark:text-gray-300 flex items-start gap-2.5">
-            <Video className="w-4 h-4 text-[#0071E3] shrink-0 mt-0.5" />
+          <div className="p-3.5 rounded-md bg-brand-soft border border-brand/20 text-[13px] leading-[18px] text-text flex items-start gap-2.5">
+            <Video className="w-4 h-4 text-brand shrink-0 mt-0.5" aria-hidden="true" />
             <p>
               Update camera NVR web portal address, surveillance credentials, and streaming IP for{' '}
-              <strong className="text-[#111827] dark:text-white">{editingHub?.erpName || editingHub?.name}</strong>.
+              <strong className="text-text">{editingHub?.erpName || editingHub?.name}</strong>.
             </p>
           </div>
 
@@ -666,7 +657,7 @@ export const Visualance: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowEditPassword(!showEditPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-text transition-colors duration-120"
                 title={showEditPassword ? 'Hide password' : 'Show password'}
               >
                 {showEditPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -674,10 +665,10 @@ export const Visualance: React.FC = () => {
             </div>
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-4 border-t border-[#F3F4F6] dark:border-white/10">
+          <div className="flex justify-end gap-2 pt-4 border-t border-border">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setIsEditModalOpen(false)}
               disabled={saving}
             >
@@ -687,7 +678,6 @@ export const Visualance: React.FC = () => {
               type="submit"
               variant="primary"
               loading={saving}
-              className="rounded-xl shadow-apple-sm font-semibold"
             >
               Save Credentials
             </Button>

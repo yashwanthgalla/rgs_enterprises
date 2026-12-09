@@ -7,15 +7,15 @@ import {
   Search,
   Plus,
   CheckCircle2,
-  Clock,
   AlertCircle,
-  IndianRupee,
   CreditCard,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { DatePickerField } from '../components/ui/DatePickerField';
+import { DockBar } from '../components/ui/DockBar';
 import { FormField, Input, Select, Textarea } from '../components/ui/Input';
 import { useSettings } from '../context/SettingsContext';
 import { useToast } from '../context/ToastContext';
@@ -162,14 +162,14 @@ export const RentLedger: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn pb-12">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            Rent Ledger & Invoicing
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
+            Rent Ledger &amp; <span className="font-normal">Invoicing</span>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
             Track monthly lease obligations, collect payments, and manage balances
           </p>
         </div>
@@ -186,8 +186,7 @@ export const RentLedger: React.FC = () => {
             });
             setIsCreateModalOpen(true);
           }}
-          icon={<Plus className="w-4 h-4" />}
-          className="rounded-xl shadow-apple-sm"
+          icon={<Plus className="w-4 h-4" aria-hidden="true" />}
         >
           Add Rent Schedule
         </Button>
@@ -195,33 +194,33 @@ export const RentLedger: React.FC = () => {
 
       {/* Summary KPI Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <Card className="p-4 flex items-center justify-between">
+        <Card padded className="flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Billed</span>
-            <p className="text-xl font-bold text-gray-900 dark:text-gray-100 mt-0.5">{formatCurrency(totalDue)}</p>
+            <span className="text-[12px] font-medium uppercase tracking-wider text-muted">Total Billed</span>
+            <p className="text-[32px] leading-[38px] font-light text-text tabular-nums mt-1">{formatCurrency(totalDue)}</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-apple-accent/10 text-apple-accent">
-            <ReceiptText className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-pill bg-brand-soft text-text flex items-center justify-center shrink-0">
+            <ReceiptText className="w-5 h-5" aria-hidden="true" />
           </div>
         </Card>
 
-        <Card className="p-4 flex items-center justify-between">
+        <Card padded className="flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Collected</span>
-            <p className="text-xl font-bold text-apple-success mt-0.5">{formatCurrency(totalCollected)}</p>
+            <span className="text-[12px] font-medium uppercase tracking-wider text-muted">Total Collected</span>
+            <p className="text-[32px] leading-[38px] font-light text-status-active tabular-nums mt-1">{formatCurrency(totalCollected)}</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-apple-success/10 text-apple-success">
-            <CheckCircle2 className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-pill bg-status-active-bg text-status-active flex items-center justify-center shrink-0">
+            <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
           </div>
         </Card>
 
-        <Card className="p-4 flex items-center justify-between">
+        <Card padded className="flex items-center justify-between">
           <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Pending Dues</span>
-            <p className="text-xl font-bold text-apple-danger mt-0.5">{formatCurrency(totalPending)}</p>
+            <span className="text-[12px] font-medium uppercase tracking-wider text-muted">Pending Dues</span>
+            <p className="text-[32px] leading-[38px] font-light text-accent tabular-nums mt-1">{formatCurrency(totalPending)}</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-apple-danger/10 text-apple-danger">
-            <AlertCircle className="w-5 h-5" />
+          <div className="w-11 h-11 rounded-pill bg-accent-soft text-accent flex items-center justify-center shrink-0">
+            <AlertCircle className="w-5 h-5" aria-hidden="true" />
           </div>
         </Card>
       </div>
@@ -230,18 +229,20 @@ export const RentLedger: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Input
+            type="search"
+            pill
             placeholder="Search by tenant name, month, or hub..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            className="pl-11"
           />
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
         </div>
 
         <Select
           value={statusFilter}
           onChange={(e) => setStatusFilter(e.target.value)}
-          className="w-full sm:w-44"
+          className="w-full sm:w-48"
         >
           <option value="ALL">All Statuses</option>
           <option value="PAID">Paid</option>
@@ -252,31 +253,31 @@ export const RentLedger: React.FC = () => {
       </div>
 
       {/* Rent Roll Table */}
-      <Card className="p-5 overflow-hidden">
+      <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-[13px] leading-[18px] border-collapse">
             <thead>
-              <tr className="border-b border-black/[0.06] dark:border-white/[0.08] text-gray-400 uppercase tracking-wider font-semibold">
-                <th className="py-3 px-3">Hub / Tenant</th>
-                <th className="py-3 px-3">Month</th>
-                <th className="py-3 px-3">Due Date</th>
-                <th className="py-3 px-3">Amount Due</th>
-                <th className="py-3 px-3">Paid</th>
-                <th className="py-3 px-3">Balance</th>
-                <th className="py-3 px-3">Status</th>
-                <th className="py-3 px-3 text-right">Actions</th>
+              <tr className="sticky top-0 z-10 bg-surface-sunken border-b border-border text-muted uppercase tracking-wider font-medium text-[11px]">
+                <th className="py-3.5 px-4">Hub / Tenant</th>
+                <th className="py-3.5 px-4">Month</th>
+                <th className="py-3.5 px-4">Due Date</th>
+                <th className="py-3.5 px-4 text-right">Amount Due</th>
+                <th className="py-3.5 px-4 text-right">Paid</th>
+                <th className="py-3.5 px-4 text-right">Balance</th>
+                <th className="py-3.5 px-4">Status</th>
+                <th className="py-3.5 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-black/[0.04] dark:divide-white/[0.06]">
+            <tbody className="divide-y divide-border tabular-nums">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-400">
+                  <td colSpan={8} className="py-12 text-center text-muted">
                     Loading rent ledger...
                   </td>
                 </tr>
               ) : filteredRents.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-gray-400">
+                  <td colSpan={8} className="py-12 text-center text-muted">
                     No rent records matching the filter.
                   </td>
                 </tr>
@@ -284,47 +285,48 @@ export const RentLedger: React.FC = () => {
                 filteredRents.map((r) => {
                   const balance = (r.amountDue || 0) - (r.amountPaid || 0);
                   return (
-                    <tr key={r.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                      <td className="py-3.5 px-3">
-                        <p className="font-bold text-gray-900 dark:text-gray-100">{r.tenantName}</p>
-                        <p className="text-[11px] text-gray-400">
+                    <tr key={r.id} className="h-[52px] hover:bg-surface-raised transition-colors duration-150">
+                      <td className="py-3.5 px-4">
+                        <p className="font-medium text-text">{r.tenantName}</p>
+                        <p className="text-[12px] text-muted">
                           [{r.godownCode || (godowns.find((g) => g.id === r.godownId)?.code) || `Hub #${r.godownId}`}] {r.godownName || (godowns.find((g) => g.id === r.godownId)?.erpName) || ''}
                         </p>
                       </td>
-                      <td className="py-3.5 px-3 font-semibold text-gray-800 dark:text-gray-200">
+                      <td className="py-3.5 px-4 font-medium text-text">
                         {r.month}
                       </td>
-                      <td className="py-3.5 px-3 text-gray-500">
+                      <td className="py-3.5 px-4 text-muted">
                         {r.dueDate}
                       </td>
-                      <td className="py-3.5 px-3 font-semibold text-gray-900 dark:text-gray-100">
+                      <td className="py-3.5 px-4 text-right font-medium text-text">
                         {formatCurrency(r.amountDue)}
                       </td>
-                      <td className="py-3.5 px-3 font-semibold text-apple-success">
+                      <td className="py-3.5 px-4 text-right font-medium text-status-active">
                         {formatCurrency(r.amountPaid)}
                       </td>
-                      <td className="py-3.5 px-3 font-semibold text-apple-danger">
+                      <td className="py-3.5 px-4 text-right font-medium text-status-danger">
                         {formatCurrency(balance)}
                       </td>
-                      <td className="py-3.5 px-3">
+                      <td className="py-3.5 px-4">
                         <Badge
-                          variant={r.status === 'PAID' ? 'success' : r.status === 'OVERDUE' ? 'danger' : 'warning'}
+                          dot
+                          variant={r.status === 'PAID' ? 'active' : r.status === 'OVERDUE' ? 'danger' : 'maint'}
                           size="sm"
                         >
                           {r.status}
                         </Badge>
                       </td>
-                      <td className="py-3.5 px-3 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         {r.status !== 'PAID' ? (
                           <Button
                             size="sm"
                             onClick={() => openPayModal(r)}
-                            icon={<CreditCard className="w-3.5 h-3.5" />}
+                            icon={<CreditCard className="w-3.5 h-3.5" aria-hidden="true" />}
                           >
                             Pay
                           </Button>
                         ) : (
-                          <span className="text-[11px] text-apple-success font-semibold">Settled</span>
+                          <span className="text-[12px] text-status-active font-medium">Settled</span>
                         )}
                       </td>
                     </tr>
@@ -335,6 +337,28 @@ export const RentLedger: React.FC = () => {
           </table>
         </div>
       </Card>
+
+      {/* Docked Billing Summary Bar */}
+      <DockBar
+        label="Monthly Billing"
+        summary={`${filteredRents.length} Schedules · Total Billed ${formatCurrency(totalDue)}`}
+        secondaryLabel={`Pending ${formatCurrency(totalPending)}`}
+        primaryAction={{
+          label: 'Add Rent Schedule',
+          onClick: () => {
+            const first = godowns[0];
+            setCreateData({
+              godownId: first ? String(first.id) : '',
+              tenantName: first?.currentTenant || '',
+              month: new Date().toISOString().slice(0, 7),
+              dueDate: new Date().toISOString().slice(0, 10),
+              amountDue: first ? String(first.monthlyRent || '') : '',
+            });
+            setIsCreateModalOpen(true);
+          },
+          icon: <Plus className="w-4 h-4" aria-hidden="true" />,
+        }}
+      />
 
       {/* Record Payment Modal */}
       <Modal
@@ -381,8 +405,8 @@ export const RentLedger: React.FC = () => {
             />
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button type="button" variant="outline" onClick={() => setIsPayModalOpen(false)}>
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
+            <Button type="button" variant="secondary" onClick={() => setIsPayModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={submitting}>
@@ -432,7 +456,7 @@ export const RentLedger: React.FC = () => {
             />
           </FormField>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <FormField label="Billing Month" required>
               <Input
                 type="month"
@@ -443,11 +467,11 @@ export const RentLedger: React.FC = () => {
             </FormField>
 
             <FormField label="Due Date" required>
-              <Input
-                type="date"
+              <DatePickerField
+                compact
                 value={createData.dueDate}
-                onChange={(e) => setCreateData({ ...createData, dueDate: e.target.value })}
-                required
+                onChange={(val) => setCreateData({ ...createData, dueDate: val })}
+                placeholder="Select due date"
               />
             </FormField>
           </div>
@@ -461,8 +485,8 @@ export const RentLedger: React.FC = () => {
             />
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button type="button" variant="outline" onClick={() => setIsCreateModalOpen(false)}>
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
+            <Button type="button" variant="secondary" onClick={() => setIsCreateModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={submitting}>

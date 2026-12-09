@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { queryClient, STALE_TIMES } from '../api/queryClient';
 import { queryKeys } from '../api/queryKeys';
 import {
@@ -23,7 +23,8 @@ import {
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
-import { FormField, Input } from '../components/ui/Input';
+import { FormField, Input, Select } from '../components/ui/Input';
+import { DatePickerField } from '../components/ui/DatePickerField';
 import { useToast } from '../context/ToastContext';
 import { godownApi } from '../services/api';
 import { Godown, BroadbandConnection } from '../types';
@@ -70,7 +71,7 @@ export const Expenses: React.FC = () => {
     },
     staleTime: STALE_TIMES.LONG_LIVED,
   });
-  const godowns: Godown[] = hubsQuery.data || [];
+  const godowns: Godown[] = useMemo(() => hubsQuery.data || [], [hubsQuery.data]);
   const loading = hubsQuery.isLoading && !hubsQuery.data;
 
   // Set default selected hub when loaded
@@ -116,7 +117,7 @@ export const Expenses: React.FC = () => {
         setIsWifiEditing(true);
       }
     }
-  }, [selectedHubId, selectedGodown?.id]);
+  }, [selectedGodown]);
 
   // Filtered Hubs for Electricity
   const filteredElecHubs = godowns.filter((g) => {
@@ -248,185 +249,173 @@ export const Expenses: React.FC = () => {
   const hasSavedElectricity = Boolean(selectedGodown?.electricityProvider || selectedGodown?.electricityServiceNumber);
 
   return (
-    <div className="space-y-6 animate-fadeIn">
+    <div className="space-y-6 animate-fadeIn pb-12">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2.5">
-            <Info className="w-6 h-6 text-apple-accent" />
-            <span>Information</span>
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text flex items-center gap-3">
+            <Info className="w-7 h-7 text-accent shrink-0" aria-hidden="true" />
+            <span>
+              Facility <span className="font-normal">Information</span>
+            </span>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
             Search, filter, and configure facility electricity connections and WiFi networks across all hubs
           </p>
         </div>
-      </div>
 
-      {/* Top Controls: "Add New" button on top left and Subtabs */}
-      <div className="flex flex-wrap items-center gap-3">
-        {/* Add New Button on top left */}
         <Button
           variant="primary"
           onClick={handleAddNew}
-          icon={<Plus className="w-4 h-4" />}
-          className="rounded-xl shadow-apple-sm text-xs font-semibold px-4 py-2"
+          icon={<Plus className="w-4 h-4" aria-hidden="true" />}
         >
           Add New
         </Button>
-
-        {/* Sub-Tabs: Electricity Information / WiFi Information */}
-        <div className="flex items-center gap-1.5 p-1 rounded-2xl bg-black/[0.04] dark:bg-white/[0.04] border border-black/[0.06] dark:border-white/[0.08]">
-          <button
-            type="button"
-            onClick={() => handleTabChange('electricity')}
-            className={clsx(
-              'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-150',
-              activeTab === 'electricity'
-                ? 'bg-apple-accent text-white shadow-apple-sm'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-            )}
-          >
-            <Zap className="w-3.5 h-3.5" />
-            <span>Electricity Information</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleTabChange('wifi')}
-            className={clsx(
-              'flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold tracking-tight transition-all duration-150',
-              activeTab === 'wifi'
-                ? 'bg-apple-accent text-white shadow-apple-sm'
-                : 'text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-100 hover:bg-black/[0.04] dark:hover:bg-white/[0.06]'
-            )}
-          >
-            <Wifi className="w-3.5 h-3.5" />
-            <span>WiFi Information</span>
-          </button>
-        </div>
       </div>
 
-      {/* ========================================================================= */}
-      {/* TAB 1: ELECTRICITY INFORMATION                                            */}
-      {/* ========================================================================= */}
+      {/* Pill Sub-Tabs: Electricity Information / WiFi Information */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => handleTabChange('electricity')}
+          className={clsx(
+            'flex items-center gap-2 h-10 px-4 rounded-pill text-[13px] leading-[18px] font-medium transition-all duration-150 ease-out active:scale-[0.97]',
+            activeTab === 'electricity'
+              ? 'bg-brand text-brand-contrast border border-border-ink shadow-sm'
+              : 'bg-surface-glass hover:bg-surface-raised text-text border border-border-ink/70'
+          )}
+        >
+          <Zap className="w-4 h-4" aria-hidden="true" />
+          <span>Electricity Information</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => handleTabChange('wifi')}
+          className={clsx(
+            'flex items-center gap-2 h-10 px-4 rounded-pill text-[13px] leading-[18px] font-medium transition-all duration-150 ease-out active:scale-[0.97]',
+            activeTab === 'wifi'
+              ? 'bg-brand text-brand-contrast border border-border-ink shadow-sm'
+              : 'bg-surface-glass hover:bg-surface-raised text-text border border-border-ink/70'
+          )}
+        >
+          <Wifi className="w-4 h-4" aria-hidden="true" />
+          <span>WiFi Information</span>
+        </button>
+      </div>
+
+      {/* TAB 1: ELECTRICITY INFORMATION */}
       {activeTab === 'electricity' && (
         <div className="space-y-6">
-          {/* Search & Filter Electricity Hubs Card (Matches Reference Image 4) */}
-          <Card className="p-4 sm:p-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+          <Card padded>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-5">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-500">
-                  <Zap className="w-4 h-4" />
+                <div className="w-10 h-10 rounded-pill bg-status-maint-bg text-status-maint flex items-center justify-center shrink-0">
+                  <Zap className="w-5 h-5" />
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
-                      Search & Filter Electricity Hubs
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h3 className="text-[18px] leading-[26px] font-medium text-text">
+                      Search &amp; Filter Electricity Hubs
                     </h3>
                     <Badge variant="neutral" size="sm">
                       {filteredElecHubs.length} of {godowns.length} Hubs
                     </Badge>
                   </div>
-                  <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                  <p className="text-[12px] text-muted mt-0.5">
                     Search and filter facilities by name, code, power provider, or service / USC connection number.
                   </p>
                 </div>
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs font-semibold">
-                  <CheckCircle2 className="w-3.5 h-3.5" />
+                <Badge dot variant="active">
+                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{configuredElecCount} Configured</span>
-                </div>
-                <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/10 border border-amber-500/20 text-amber-600 dark:text-amber-400 text-xs font-semibold">
-                  <Clock className="w-3.5 h-3.5" />
+                </Badge>
+                <Badge dot variant="maint">
+                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
                   <span>{pendingElecCount} Pending</span>
-                </div>
+                </Badge>
               </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <div className="sm:col-span-6 relative">
-                <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
+                <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Input
+                  type="search"
+                  pill
                   placeholder="Search by hub name, code, city, provider, service number..."
                   value={elecSearchQuery}
                   onChange={(e) => setElecSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-3 py-2 text-xs rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.1] text-gray-900 dark:text-gray-100 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-apple-accent/20"
+                  className="pl-11"
                 />
               </div>
 
-              <div className="sm:col-span-3">
-                <div className="relative">
-                  <Filter className="w-3.5 h-3.5 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                  <select
-                    value={elecStatusFilter}
-                    onChange={(e) => setElecStatusFilter(e.target.value as any)}
-                    className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.1] text-gray-900 dark:text-gray-100 font-semibold focus:outline-none focus:ring-2 focus:ring-apple-accent/20 cursor-pointer"
-                  >
-                    <option value="ALL">All Statuses ({godowns.length})</option>
-                    <option value="CONFIGURED">Configured ({configuredElecCount})</option>
-                    <option value="PENDING">Pending ({pendingElecCount})</option>
-                  </select>
-                </div>
+              <div className="sm:col-span-3 relative">
+                <Filter className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <Select
+                  value={elecStatusFilter}
+                  onChange={(e) => setElecStatusFilter(e.target.value as any)}
+                  className="pl-10"
+                >
+                  <option value="ALL">All Statuses ({godowns.length})</option>
+                  <option value="CONFIGURED">Configured ({configuredElecCount})</option>
+                  <option value="PENDING">Pending ({pendingElecCount})</option>
+                </Select>
               </div>
 
               <div className="sm:col-span-3">
-                <select
+                <Select
                   value={selectedHubId}
                   onChange={(e) => setSelectedHubId(e.target.value)}
-                  className="w-full px-3 py-2 text-xs rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.1] text-gray-900 dark:text-gray-100 font-semibold focus:outline-none focus:ring-2 focus:ring-apple-accent/20 cursor-pointer"
                 >
                   {filteredElecHubs.map((g) => (
                     <option key={g.id} value={g.id}>
                       [{g.code || `Hub #${g.id}`}] {g.erpName || g.name}{g.city ? ` - ${g.city}` : ''}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
           </Card>
 
-          {/* Active Hub Electricity Connection Card (Matches Reference Images 3 & 4) */}
           {selectedGodown ? (
             <div>
               {!isElectricityEditing && hasSavedElectricity ? (
-                /* SAVED DISPLAY CARD */
-                <Card className="p-6 overflow-hidden relative">
-                  {/* Card Header */}
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4 mb-5">
+                <Card padded className="overflow-hidden relative">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-4 mb-5">
                     <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-500">
+                      <div className="w-11 h-11 rounded-pill bg-status-maint-bg text-status-maint flex items-center justify-center shrink-0">
                         <Zap className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-[17px] leading-[24px] font-medium text-text">
                             {selectedGodown.erpName || selectedGodown.name} — Electricity Connection
                           </h4>
                           {selectedGodown.code && (
-                            <Badge variant="accent" size="sm">
+                            <Badge variant="dock" size="sm">
                               {selectedGodown.code}
                             </Badge>
                           )}
-                          <Badge variant="success" size="sm">
+                          <Badge dot variant="active" size="sm">
                             Configured
                           </Badge>
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-1">
-                          Facility Location: <span className="font-medium text-gray-700 dark:text-gray-300">{selectedGodown.city || selectedGodown.location || 'N/A'}</span>
+                        <p className="text-[12px] text-muted mt-1">
+                          Facility Location: <span className="font-medium text-text">{selectedGodown.city || selectedGodown.location || 'N/A'}</span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 shrink-0">
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         onClick={() => navigate(`/hubs/${selectedGodown.id}`)}
                         icon={<ExternalLink className="w-3.5 h-3.5" />}
-                        className="text-xs font-semibold rounded-xl"
                       >
                         View Hub
                       </Button>
@@ -436,54 +425,51 @@ export const Expenses: React.FC = () => {
                         variant="primary"
                         onClick={() => setIsElectricityEditing(true)}
                         icon={<Pencil className="w-3.5 h-3.5" />}
-                        className="text-xs font-semibold rounded-xl shadow-apple-sm"
                       >
                         Edit Details
                       </Button>
                     </div>
                   </div>
 
-                  {/* Display Values Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.08]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+                    <Card variant="nested" className="p-4">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-muted block mb-1">
                         Electricity Service Provider
                       </span>
-                      <p className="text-base font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-[18px] leading-[24px] font-medium text-text">
                         {selectedGodown.electricityProvider || 'Not Configured'}
                       </p>
-                      <span className="text-[11px] text-gray-400 mt-1 block">
+                      <span className="text-[12px] text-muted mt-1 block">
                         Active Utility DISCOM / Power Company
                       </span>
-                    </div>
+                    </Card>
 
-                    <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.08]">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-gray-400 block mb-1">
+                    <Card variant="nested" className="p-4">
+                      <span className="text-[11px] font-medium uppercase tracking-wider text-muted block mb-1">
                         Electricity Service / USC Number
                       </span>
-                      <p className="text-base font-mono font-bold text-gray-900 dark:text-gray-100">
+                      <p className="text-[18px] leading-[24px] font-mono font-medium text-text">
                         {selectedGodown.electricityServiceNumber || 'Not Configured'}
                       </p>
-                      <span className="text-[11px] text-gray-400 mt-1 block">
+                      <span className="text-[12px] text-muted mt-1 block">
                         Consumer ID / Meter / Service Connection Number
                       </span>
-                    </div>
+                    </Card>
                   </div>
                 </Card>
               ) : (
-                /* EDIT FORM VIEW */
-                <Card className="p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4 mb-5">
+                <Card variant="form" padded>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-4 mb-5">
                     <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-2xl bg-amber-500/10 text-amber-500">
+                      <div className="w-11 h-11 rounded-pill bg-status-maint-bg text-status-maint flex items-center justify-center shrink-0">
                         <Zap className="w-5 h-5" />
                       </div>
                       <div>
-                        <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                        <h4 className="text-[17px] leading-[24px] font-medium text-text flex items-center gap-2 flex-wrap">
                           <span>{selectedGodown.erpName || selectedGodown.name} — Configure Electricity</span>
-                          {selectedGodown.code && <Badge variant="accent" size="sm">{selectedGodown.code}</Badge>}
+                          {selectedGodown.code && <Badge variant="dock" size="sm">{selectedGodown.code}</Badge>}
                         </h4>
-                        <p className="text-[11px] text-gray-500 mt-0.5">
+                        <p className="text-[12px] text-muted mt-0.5">
                           Configure power provider and consumer identification for this hub facility.
                         </p>
                       </div>
@@ -492,7 +478,7 @@ export const Expenses: React.FC = () => {
                     {hasSavedElectricity && (
                       <Button
                         size="sm"
-                        variant="ghost"
+                        variant="secondary"
                         onClick={() => setIsElectricityEditing(false)}
                         icon={<X className="w-3.5 h-3.5" />}
                       >
@@ -526,15 +512,15 @@ export const Expenses: React.FC = () => {
                       </FormField>
                     </div>
 
-                    <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
-                      <span className="text-[11px] text-gray-400">
+                    <div className="pt-4 border-t border-border/70 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-[12px] text-muted">
                         Saved electricity details automatically sync to the Hub profile and reports.
                       </span>
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2.5">
                         {hasSavedElectricity && (
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="secondary"
                             onClick={() => setIsElectricityEditing(false)}
                           >
                             Cancel
@@ -544,7 +530,6 @@ export const Expenses: React.FC = () => {
                           type="submit"
                           loading={savingElectricity}
                           icon={<Save className="w-4 h-4" />}
-                          className="rounded-xl shadow-apple-sm"
                         >
                           Save Electricity Details
                         </Button>
@@ -555,58 +540,54 @@ export const Expenses: React.FC = () => {
               )}
             </div>
           ) : (
-            <Card className="p-8 text-center text-xs text-gray-400">
+            <Card className="p-10 text-center text-[13px] text-muted">
               {loading ? 'Loading hub facilities...' : 'No hub facilities found.'}
             </Card>
           )}
         </div>
       )}
 
-      {/* ========================================================================= */}
-      {/* TAB 2: WIFI / BROADBAND INFORMATION                                       */}
-      {/* ========================================================================= */}
+      {/* TAB 2: WIFI / BROADBAND INFORMATION */}
       {activeTab === 'wifi' && (
         <div className="space-y-6">
-          {/* Top Banner Card for WiFi Hub Selection (Matches Reference Image 2) */}
           {selectedGodown && (
-            <Card className="p-4 sm:p-5">
+            <Card padded>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div className="flex items-center gap-3">
-                  <div className="p-2.5 rounded-2xl bg-cyan-500/10 text-cyan-500">
+                  <div className="w-11 h-11 rounded-pill bg-status-pending-bg text-status-pending flex items-center justify-center shrink-0">
                     <Wifi className="w-5 h-5" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
-                      WiFi & Broadband Information by Hub
+                    <h3 className="text-[18px] leading-[26px] font-medium text-text">
+                      WiFi &amp; Broadband Information by Hub
                     </h3>
-                    <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
-                      Configure network providers, accounts, and plan details. Saved connections are automatically synced to the Hub section.
+                    <p className="text-[12px] text-muted mt-0.5">
+                      Configure network providers, accounts, and plan details. Saved connections automatically sync to the Hub section.
                     </p>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
+                <div className="flex flex-wrap items-center gap-3 shrink-0">
                   <div className="flex items-center gap-2">
-                    <span className="text-xs text-gray-500 font-semibold shrink-0">Select Hub:</span>
-                    <select
+                    <span className="text-[13px] text-muted font-medium shrink-0">Select Hub:</span>
+                    <Select
                       value={selectedHubId}
                       onChange={(e) => setSelectedHubId(e.target.value)}
-                      className="px-3 py-2 text-xs rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.1] text-gray-900 dark:text-gray-100 font-semibold focus:outline-none focus:ring-2 focus:ring-apple-accent/20 cursor-pointer min-w-[220px]"
+                      className="min-w-[230px]"
                     >
                       {godowns.map((g) => (
                         <option key={g.id} value={g.id}>
                           [{g.code || `Hub #${g.id}`}] {g.erpName || g.name}{g.city ? ` - ${g.city}` : ''}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </div>
 
                   <Button
                     size="sm"
-                    variant="outline"
+                    variant="secondary"
                     onClick={() => navigate(`/hubs/${selectedGodown.id}`)}
                     icon={<ExternalLink className="w-3.5 h-3.5" />}
-                    className="text-xs font-semibold rounded-xl"
                   >
                     View Hub
                   </Button>
@@ -615,24 +596,22 @@ export const Expenses: React.FC = () => {
             </Card>
           )}
 
-          {/* Active Hub Broadband Connections Card */}
           {selectedGodown ? (
             <div>
               {!isWifiEditing && broadbandList.length > 0 ? (
-                /* SAVED DISPLAY CARD VIEW */
-                <Card className="p-6">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4 mb-5">
+                <Card padded>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-4 mb-5">
                     <div className="flex items-center gap-3">
-                      <div className="p-2.5 rounded-2xl bg-cyan-500/10 text-cyan-500">
+                      <div className="w-11 h-11 rounded-pill bg-status-pending-bg text-status-pending flex items-center justify-center shrink-0">
                         <Wifi className="w-5 h-5" />
                       </div>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <h4 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h4 className="text-[17px] leading-[24px] font-medium text-text">
                             {selectedGodown.erpName || selectedGodown.name} — Broadband Connections
                           </h4>
                           {selectedGodown.code && (
-                            <Badge variant="accent" size="sm">
+                            <Badge variant="dock" size="sm">
                               {selectedGodown.code}
                             </Badge>
                           )}
@@ -640,30 +619,28 @@ export const Expenses: React.FC = () => {
                             {broadbandList.length} {broadbandList.length === 1 ? 'Connection' : 'Connections'}
                           </Badge>
                         </div>
-                        <p className="text-[11px] text-gray-500 mt-1">
-                          Facility Location: <span className="font-medium text-gray-700 dark:text-gray-300">{selectedGodown.city || selectedGodown.location || 'N/A'}</span>
+                        <p className="text-[12px] text-muted mt-1">
+                          Facility Location: <span className="font-medium text-text">{selectedGodown.city || selectedGodown.location || 'N/A'}</span>
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <Button
                         size="sm"
-                        variant="outline"
+                        variant="secondary"
                         onClick={() => navigate(`/hubs/${selectedGodown.id}`)}
                         icon={<ExternalLink className="w-3.5 h-3.5" />}
-                        className="text-xs font-semibold rounded-xl"
                       >
                         View Hub
                       </Button>
 
                       <Button
                         type="button"
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
                         onClick={handleAddBroadbandLine}
                         icon={<PlusCircle className="w-3.5 h-3.5" />}
-                        className="text-xs font-semibold rounded-xl"
                       >
                         Add Connection
                       </Button>
@@ -673,7 +650,6 @@ export const Expenses: React.FC = () => {
                         variant="primary"
                         onClick={() => setIsWifiEditing(true)}
                         icon={<Pencil className="w-3.5 h-3.5" />}
-                        className="text-xs font-semibold rounded-xl shadow-apple-sm"
                       >
                         Edit Details
                       </Button>
@@ -682,91 +658,90 @@ export const Expenses: React.FC = () => {
 
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                     {broadbandList.map((bb, idx) => (
-                      <div
+                      <Card
                         key={idx}
-                        className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.08] space-y-2 text-xs"
+                        variant="nested"
+                        className="p-4 space-y-2.5 text-[13px]"
                       >
-                        <div className="flex items-center justify-between border-b border-black/[0.06] dark:border-white/[0.08] pb-2">
-                          <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                            <Radio className="w-3.5 h-3.5 text-cyan-500" />
+                        <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
+                          <span className="font-medium text-text flex items-center gap-1.5">
+                            <Radio className="w-3.5 h-3.5 text-status-pending" />
                             {bb.networkProvider || `Connection #${idx + 1}`}
                           </span>
-                          <Badge variant="accent" size="sm">Line #{idx + 1}</Badge>
+                          <Badge variant="dock" size="sm">Line #{idx + 1}</Badge>
                         </div>
 
-                        <div className="space-y-1.5 pt-1 text-[11px]">
+                        <div className="space-y-1.5 pt-1 text-[12px]">
                           <div className="flex justify-between">
-                            <span className="text-gray-400">Account No:</span>
-                            <span className="font-mono font-medium">{bb.accountNumber || 'N/A'}</span>
+                            <span className="text-muted">Account No:</span>
+                            <span className="font-mono font-medium text-text">{bb.accountNumber || 'N/A'}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-gray-400">Registered Mobile:</span>
-                            <span className="font-medium">{bb.registeredMobileNumber || 'N/A'}</span>
+                            <span className="text-muted">Registered Mobile:</span>
+                            <span className="font-medium text-text tabular-nums">{bb.registeredMobileNumber || 'N/A'}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-gray-400">User ID:</span>
-                            <span className="font-mono">{bb.userId || 'N/A'}</span>
+                            <span className="text-muted">User ID:</span>
+                            <span className="font-mono text-text">{bb.userId || 'N/A'}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-gray-400">Plan End Date:</span>
-                            <span className="font-medium text-apple-accent">{bb.currentPlanEndDate || 'N/A'}</span>
+                            <span className="text-muted">Plan End Date:</span>
+                            <span className="font-medium text-accent tabular-nums">{bb.currentPlanEndDate || 'N/A'}</span>
                           </div>
                           <div className="flex justify-between">
-                            <span className="text-gray-400">Service Contact:</span>
-                            <span className="font-medium">{bb.serviceContactNumber || 'N/A'}</span>
+                            <span className="text-muted">Service Contact:</span>
+                            <span className="font-medium text-text tabular-nums">{bb.serviceContactNumber || 'N/A'}</span>
                           </div>
                         </div>
-                      </div>
+                      </Card>
                     ))}
                   </div>
                 </Card>
               ) : (
-                /* EDIT FORM VIEW (Matches Reference Image 1) */
                 <form onSubmit={handleSaveWifi} className="space-y-6">
-                  <Card className="p-6">
-                    {/* Header matching Image 1 */}
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-black/[0.06] dark:border-white/[0.08] pb-4 mb-6">
+                  <Card variant="form" padded>
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border/70 pb-4 mb-6">
                       <div className="flex items-center gap-3">
-                        <div className="p-2.5 rounded-2xl bg-cyan-500/10 text-cyan-500">
+                        <div className="w-11 h-11 rounded-pill bg-status-pending-bg text-status-pending flex items-center justify-center shrink-0">
                           <Wifi className="w-5 h-5" />
                         </div>
                         <div>
-                          <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">
+                          <h3 className="text-[18px] leading-[26px] font-medium text-text">
                             Configure Broadband Connections ({broadbandList.length})
                           </h3>
-                          <p className="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">
+                          <p className="text-[12px] text-muted mt-0.5">
                             Add and configure lines for {selectedGodown.erpName || selectedGodown.name}
                           </p>
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-3 shrink-0">
+                      <div className="flex flex-wrap items-center gap-2.5 shrink-0">
                         <Button
                           type="button"
-                          variant="outline"
+                          variant="secondary"
                           size="sm"
                           onClick={handleAddBroadbandLine}
                           icon={<PlusCircle className="w-3.5 h-3.5" />}
-                          className="text-xs font-semibold rounded-xl"
                         >
                           Add Connection
                         </Button>
 
                         {broadbandList.length > 0 && (
-                          <button
+                          <Button
                             type="button"
+                            variant="secondary"
+                            size="sm"
                             onClick={() => setIsWifiEditing(false)}
-                            className="text-xs font-medium text-gray-500 hover:text-gray-800 dark:hover:text-gray-200 px-2 py-1"
                           >
                             Cancel
-                          </button>
+                          </Button>
                         )}
 
                         <Button
                           type="submit"
+                          size="sm"
                           loading={savingWifi}
                           icon={<Save className="w-4 h-4" />}
-                          className="text-xs font-semibold rounded-xl shadow-apple-sm"
                         >
                           Save WiFi Details
                         </Button>
@@ -774,12 +749,12 @@ export const Expenses: React.FC = () => {
                     </div>
 
                     {broadbandList.length === 0 ? (
-                      <div className="py-12 text-center border-2 border-dashed border-black/[0.08] dark:border-white/[0.08] rounded-2xl">
-                        <Radio className="w-8 h-8 text-gray-300 mx-auto mb-2" />
-                        <p className="text-xs font-semibold text-gray-600 dark:text-gray-400">
+                      <div className="py-12 text-center border-2 border-dashed border-border rounded-lg bg-surface-raised">
+                        <Radio className="w-8 h-8 text-muted mx-auto mb-2" />
+                        <p className="text-[14px] font-medium text-text">
                           No WiFi or broadband connections configured for this hub yet.
                         </p>
-                        <p className="text-[11px] text-gray-400 mt-0.5 mb-4">
+                        <p className="text-[12px] text-muted mt-1 mb-4">
                           Add network provider credentials, account numbers, and plan expiry dates.
                         </p>
                         <Button
@@ -788,115 +763,95 @@ export const Expenses: React.FC = () => {
                           size="sm"
                           onClick={handleAddBroadbandLine}
                           icon={<Plus className="w-3.5 h-3.5" />}
-                          className="rounded-xl"
                         >
                           Add First Broadband Connection
                         </Button>
                       </div>
                     ) : (
-                      <div className="space-y-6">
+                      <div className="space-y-5">
                         {broadbandList.map((bb, idx) => (
-                          <div
+                          <Card
                             key={idx}
-                            className="p-5 rounded-2xl bg-black/[0.015] dark:bg-white/[0.02] border border-black/[0.06] dark:border-white/[0.08] relative"
+                            variant="nested"
+                            className="p-5 relative"
                           >
-                            {/* Connection subheader matching Image 1 */}
-                            <div className="flex items-center justify-between mb-4 border-b border-black/[0.04] dark:border-white/[0.04] pb-2.5">
-                              <span className="font-bold text-xs text-cyan-600 dark:text-cyan-400 flex items-center gap-1.5">
-                                <Radio className="w-3.5 h-3.5" />
+                            <div className="flex items-center justify-between mb-4 border-b border-border/60 pb-3">
+                              <span className="font-medium text-[14px] text-text flex items-center gap-2">
+                                <Radio className="w-4 h-4 text-status-pending" />
                                 <span>Connection #{idx + 1}</span>
                               </span>
 
-                              <button
+                              <Button
                                 type="button"
+                                variant="destructive"
+                                size="sm"
                                 onClick={() => handleRemoveBroadbandLine(idx)}
-                                className="text-xs text-red-500 hover:text-red-700 dark:hover:text-red-400 font-semibold flex items-center gap-1"
+                                icon={<Trash2 className="w-3.5 h-3.5" />}
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                <span>Remove</span>
-                              </button>
+                                Remove
+                              </Button>
                             </div>
 
-                            {/* 6 Fields arranged in 3 columns x 2 rows matching Image 1 */}
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                              <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                                  Network Provider
-                                </label>
+                              <FormField label="Network Provider">
                                 <Input
                                   placeholder="e.g. ACT Fibernet, Airtel, Jio"
                                   value={bb.networkProvider}
                                   onChange={(e) => handleUpdateBroadbandLine(idx, 'networkProvider', e.target.value)}
                                 />
-                              </div>
+                              </FormField>
 
-                              <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                                  Account Number / Consumer ID
-                                </label>
+                              <FormField label="Account Number / Consumer ID">
                                 <Input
                                   placeholder="e.g. 104928374"
                                   value={bb.accountNumber}
                                   onChange={(e) => handleUpdateBroadbandLine(idx, 'accountNumber', e.target.value)}
                                 />
-                              </div>
+                              </FormField>
 
-                              <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                                  Registered Mobile Number
-                                </label>
+                              <FormField label="Registered Mobile Number">
                                 <Input
                                   placeholder="e.g. 9876543210"
                                   value={bb.registeredMobileNumber}
                                   onChange={(e) => handleUpdateBroadbandLine(idx, 'registeredMobileNumber', e.target.value)}
                                 />
-                              </div>
+                              </FormField>
 
-                              <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                                  User ID / Login ID
-                                </label>
+                              <FormField label="User ID / Login ID">
                                 <Input
                                   placeholder="e.g. act_kondapalli_01"
                                   value={bb.userId}
                                   onChange={(e) => handleUpdateBroadbandLine(idx, 'userId', e.target.value)}
                                 />
-                              </div>
+                              </FormField>
 
-                              <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                                  Current Plan End Date
-                                </label>
-                                <Input
-                                  type="date"
+                              <FormField label="Current Plan End Date">
+                                <DatePickerField
+                                  compact
                                   value={bb.currentPlanEndDate || ''}
-                                  onChange={(e) => handleUpdateBroadbandLine(idx, 'currentPlanEndDate', e.target.value)}
+                                  onChange={(val) => handleUpdateBroadbandLine(idx, 'currentPlanEndDate', val)}
+                                  placeholder="Select plan end date"
                                 />
-                              </div>
+                              </FormField>
 
-                              <div>
-                                <label className="block text-[10px] font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 mb-1.5">
-                                  Service / Support Contact
-                                </label>
+                              <FormField label="Service / Support Contact">
                                 <Input
                                   placeholder="e.g. 1800-XXX-XXXX"
                                   value={bb.serviceContactNumber}
                                   onChange={(e) => handleUpdateBroadbandLine(idx, 'serviceContactNumber', e.target.value)}
                                 />
-                              </div>
+                              </FormField>
                             </div>
-                          </div>
+                          </Card>
                         ))}
 
-                        {/* Bottom Actions matching Image 1 */}
-                        <div className="flex items-center justify-between pt-2">
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
                           <Button
                             type="button"
-                            variant="outline"
+                            variant="secondary"
                             size="sm"
                             onClick={handleAddBroadbandLine}
                             icon={<PlusCircle className="w-3.5 h-3.5" />}
-                            className="text-xs font-semibold rounded-xl"
                           >
                             Add Another Connection
                           </Button>
@@ -905,7 +860,6 @@ export const Expenses: React.FC = () => {
                             type="submit"
                             loading={savingWifi}
                             icon={<Save className="w-4 h-4" />}
-                            className="text-xs font-semibold rounded-xl shadow-apple-sm"
                           >
                             Save WiFi Details
                           </Button>
@@ -917,7 +871,7 @@ export const Expenses: React.FC = () => {
               )}
             </div>
           ) : (
-            <Card className="p-8 text-center text-xs text-gray-400">
+            <Card className="p-10 text-center text-[13px] text-muted">
               {loading ? 'Loading hub facilities...' : 'No hub facilities found.'}
             </Card>
           )}

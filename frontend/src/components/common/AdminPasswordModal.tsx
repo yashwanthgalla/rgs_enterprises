@@ -56,13 +56,11 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
   return (
     <Modal isOpen={isOpen} onClose={handleClose} title={title} maxWidth="md">
       <form onSubmit={handleSubmit} className="space-y-4">
-        <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-900 flex items-start gap-3">
-          <ShieldAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+        <div className="p-4 rounded-lg bg-status-maint-bg border border-status-maint/20 text-[13px] leading-[18px] text-text flex items-start gap-3">
+          <ShieldAlert className="w-5 h-5 text-status-maint shrink-0 mt-0.5" aria-hidden="true" />
           <div>
-            <p className="font-semibold text-amber-800">Protected Security Credential</p>
-            <p className="text-amber-700 mt-0.5 text-[11px] leading-relaxed">
-              {description}
-            </p>
+            <p className="font-medium text-text">Protected Security Credential</p>
+            <p className="text-muted mt-0.5 text-[12px] leading-[16px]">{description}</p>
           </div>
         </div>
 
@@ -80,25 +78,26 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
                 setAdminPassword(e.target.value);
                 if (errorMsg) setErrorMsg(null);
               }}
-              className="pr-10"
+              className="pr-11"
               autoFocus
               required
             />
             <button
               type="button"
               onClick={() => setShowPassword(!showPassword)}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors"
+              className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors duration-150"
               title={showPassword ? 'Hide password' : 'Show password'}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
             >
               {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
             </button>
           </div>
         </FormField>
 
-        <div className="flex justify-end gap-2 pt-3 border-t border-[#F3F4F6] dark:border-white/10">
+        <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
           <Button
             type="button"
-            variant="outline"
+            variant="secondary"
             onClick={handleClose}
             disabled={submitting}
           >
@@ -108,8 +107,7 @@ export const AdminPasswordModal: React.FC<AdminPasswordModalProps> = ({
             type="submit"
             variant="primary"
             loading={submitting}
-            icon={<Lock className="w-3.5 h-3.5" />}
-            className="rounded-xl shadow-apple-sm font-semibold"
+            icon={<Lock className="w-3.5 h-3.5" aria-hidden="true" />}
           >
             {actionLabel}
           </Button>

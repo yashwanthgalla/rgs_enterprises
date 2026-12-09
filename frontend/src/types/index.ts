@@ -370,3 +370,59 @@ export interface GodownPnlItem {
 }
 
 export type HubPnlItem = GodownPnlItem;
+
+export type TaxInvoiceStateCode = 'KA' | 'AP' | 'TG';
+
+export interface TaxInvoice {
+  id: number;
+  hubId?: number | null;
+  hubName: string;
+  state: 'Karnataka' | 'Andhra Pradesh' | 'Telangana' | string;
+  stateCode: TaxInvoiceStateCode;
+  invoicePrefix: string;
+  sequenceNumber: number;
+  invoiceNumber: string;
+  billingMonth: string;
+  billingPeriod: string;
+  billDate: string;
+  invoiceFor: string;
+  lineDescription: string;
+  notes?: string | null;
+  hsnCode: string;
+  billedToName: string;
+  billedToAddress: string;
+  billedToState: string;
+  billedToPincode: string;
+  billedToGstin: string;
+  vendorName: string;
+  vendorAddress: string;
+  vendorState: string;
+  vendorPincode: string;
+  vendorGstin: string;
+  amountBeforeTax: number;
+  cgstPercent: number;
+  cgstAmount: number;
+  sgstPercent: number;
+  sgstAmount: number;
+  igstPercent: number;
+  igstAmount: number;
+  totalGstAmount: number;
+  totalAmountAfterTax: number;
+  grandTotalRounded: number;
+  panNumber: string;
+  bankName: string;
+  bankAccount: string;
+  ifscCode: string;
+  status: string;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface NextInvoiceNumberInfo {
+  stateCode: TaxInvoiceStateCode;
+  state: string;
+  prefix: string;
+  sequenceNumber: number;
+  nextInvoiceNumber: string;
+}
+

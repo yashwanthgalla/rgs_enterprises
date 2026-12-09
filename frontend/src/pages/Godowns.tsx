@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { queryClient, STALE_TIMES } from '../api/queryClient';
@@ -7,9 +7,7 @@ import {
   Warehouse,
   Plus,
   Search,
-  Filter,
   MapPin,
-  Square,
   Users,
   IndianRupee,
   ExternalLink,
@@ -18,17 +16,12 @@ import {
   Wifi,
   Video,
   FileCheck,
-  Calendar,
-  Zap,
-  Phone,
   ShieldCheck,
   Building,
   Clock,
   Eye,
   EyeOff,
   AlertCircle,
-  CheckCircle2,
-  ArrowRight,
   CreditCard,
   FileText,
   Download,
@@ -37,12 +30,14 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { DatePickerField } from '../components/ui/DatePickerField';
+import { DockBar } from '../components/ui/DockBar';
 import { FormField, Input, Select, Textarea } from '../components/ui/Input';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { godownApi, financeApi } from '../services/api';
-import { Godown, BroadbandConnection } from '../types';
+import { Godown } from '../types';
 
 const HUB_STATUS_OPTIONS = [
   { value: 'ACTIVE', label: 'Active' },
@@ -612,9 +607,11 @@ export const Godowns: React.FC = () => {
         operationsPocName: formData.operationsPocName.trim() || null,
         operationsPocMobile: formData.operationsPocMobile.trim() || null,
 
-        // 4. CCTV Details
+        // 4. CCTV Details (preserve existing password when masked placeholder is unchanged)
         cctvUsername: formData.cctvUsername.trim() || null,
-        cctvPassword: formData.cctvPassword.trim() || null,
+        ...(formData.cctvPassword.trim() !== '••••••••••••'
+          ? { cctvPassword: formData.cctvPassword.trim() || null }
+          : {}),
         cctvAccessUrl: formData.cctvAccessUrl.trim() || null,
 
         // 5. Labour Licence
@@ -639,10 +636,14 @@ export const Godowns: React.FC = () => {
         leaseContactMobile: formData.leaseContactMobile.trim() || null,
         ownerAddress: formData.ownerAddress.trim() || null,
 
-        // Broadband and electricity configured in Expenses & Bills
-        broadbandDetails: [],
-        electricityProvider: null,
-        electricityServiceNumber: null,
+        // Initialize empty broadband/electricity only when creating a new hub so edits preserve configured details
+        ...(!editingGodown
+          ? {
+              broadbandDetails: [],
+              electricityProvider: null,
+              electricityServiceNumber: null,
+            }
+          : {}),
 
         notes: formData.notes.trim() || null,
       };
@@ -669,13 +670,14 @@ export const Godowns: React.FC = () => {
   const getStatusBadge = (status: string) => {
     switch (status) {
       case 'ACTIVE':
-        return <Badge variant="success">Active</Badge>;
+        return <Badge variant="active">Active</Badge>;
       case 'UNDER_MAINTENANCE':
-        return <Badge variant="warning">Under Maintenance</Badge>;
+      case 'MAINTENANCE':
+        return <Badge variant="maint">Under Maintenance</Badge>;
       case 'YET_TO_LIVE':
-        return <Badge variant="accent">Yet to Live</Badge>;
+        return <Badge variant="pending">Yet to Live</Badge>;
       case 'CLOSED':
-        return <Badge variant="neutral">Closed</Badge>;
+        return <Badge variant="closed">Closed</Badge>;
       case 'TERMINATED':
         return <Badge variant="danger">Terminated</Badge>;
       default:
@@ -780,33 +782,33 @@ export const Godowns: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn pb-12">
       {/* Top Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100 flex items-center gap-2">
-            <span>HUBS</span>
-            <span className="text-xs font-normal px-2.5 py-0.5 rounded-full bg-apple-accent/10 text-apple-accent">
-              {godowns.length} Facilities
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text flex items-center gap-3 flex-wrap">
+            <span>
+              Hubs <span className="font-normal">Directory</span>
             </span>
+            <Badge variant="dock" size="sm" className="tabular-nums">
+              {godowns.length} Facilities
+            </Badge>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
             Manage physical hubs, tenancy contracts, infrastructure, licenses, and operations
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2.5 shrink-0">
           <Button
-            variant="outline"
+            variant="secondary"
             onClick={handleExportHubs}
-            icon={<Download className="w-4 h-4" />}
-            className="rounded-xl shadow-apple-sm"
+            icon={<Download className="w-4 h-4" aria-hidden="true" />}
           >
             Export Excel
           </Button>
           {!isViewer && (
             <Button
               onClick={openCreateModal}
-              icon={<Plus className="w-4 h-4" />}
-              className="rounded-xl shadow-apple-sm"
+              icon={<Plus className="w-4 h-4" aria-hidden="true" />}
             >
               Add Hub
             </Button>
@@ -818,12 +820,14 @@ export const Godowns: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Input
+            type="search"
+            pill
             placeholder="Search by ERP name, location, tenant, or POC..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            className="pl-11"
           />
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
         </div>
 
         <div className="flex items-center gap-3 w-full sm:w-auto">
@@ -841,12 +845,12 @@ export const Godowns: React.FC = () => {
           </Select>
 
           {user?.role === 'ADMIN' && (
-            <label className="flex items-center gap-1.5 text-xs font-semibold text-gray-600 dark:text-gray-300 cursor-pointer select-none whitespace-nowrap bg-gray-50 dark:bg-gray-800 px-3 py-2 rounded-xl border border-gray-200 dark:border-gray-700">
+            <label className="flex items-center gap-2 h-12 text-[13px] font-medium text-text cursor-pointer select-none whitespace-nowrap bg-surface-raised px-4 rounded-[16px] border border-border-ink">
               <input
                 type="checkbox"
                 checked={showDeleted}
                 onChange={(e) => setShowDeleted(e.target.checked)}
-                className="rounded text-[#0071E3] focus:ring-[#0071E3]"
+                className="rounded border-border text-brand focus:ring-ring"
               />
               Show Deleted
             </label>
@@ -856,14 +860,14 @@ export const Godowns: React.FC = () => {
 
       {/* Grid of Hub Cards */}
       {loading ? (
-        <div className="py-20 text-center text-xs text-gray-400">
-          <div className="w-6 h-6 border-2 border-apple-accent border-t-transparent rounded-full animate-spin mx-auto mb-2" />
+        <div className="py-20 text-center text-[13px] text-muted">
+          <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin mx-auto mb-2" />
           Loading hub facilities...
         </div>
       ) : filteredGodowns.length === 0 ? (
-        <Card className="p-12 text-center text-xs text-gray-400">
-          <Warehouse className="w-10 h-10 mx-auto mb-3 text-gray-300 dark:text-gray-600" />
-          <p className="font-semibold text-gray-700 dark:text-gray-300 text-sm">
+        <Card className="p-12 text-center text-[13px] text-muted">
+          <Warehouse className="w-10 h-10 mx-auto mb-3 text-muted" aria-hidden="true" />
+          <p className="font-medium text-text text-[16px]">
             No hubs found
           </p>
           <p className="mt-1">
@@ -873,7 +877,7 @@ export const Godowns: React.FC = () => {
           </p>
           <Button
             onClick={openCreateModal}
-            icon={<Plus className="w-4 h-4" />}
+            icon={<Plus className="w-4 h-4" aria-hidden="true" />}
             size="sm"
             className="mt-4"
           >
@@ -881,7 +885,7 @@ export const Godowns: React.FC = () => {
           </Button>
         </Card>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredGodowns.map((g) => {
             const hasBroadband = Array.isArray(g.broadbandDetails) && g.broadbandDetails.length > 0;
             return (
@@ -889,35 +893,35 @@ export const Godowns: React.FC = () => {
                 key={g.id}
                 hoverable
                 onClick={() => navigate(`/hubs/${g.id}`)}
-                className="p-5 flex flex-col justify-between cursor-pointer group"
+                className="p-6 flex flex-col justify-between cursor-pointer group"
               >
                 <div>
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <h3 className="font-bold text-base text-gray-900 dark:text-gray-100 group-hover:text-apple-accent transition-colors truncate">
-                          {g.erpName || g.name}
-                        </h3>
+                      <h3 className="font-medium text-[16px] leading-[22px] text-text group-hover:text-accent transition-colors truncate">
+                        {g.erpName || g.name}
+                      </h3>
+                      <div className="flex items-center gap-1.5 flex-wrap mt-1.5">
                         {g.hubModel && (
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 dark:bg-indigo-900/30 dark:text-indigo-300 border border-indigo-200/50 dark:border-indigo-800/40 shrink-0">
+                          <span className="text-[11px] font-medium px-2.5 py-0.5 rounded-pill bg-surface-raised border border-border-ink/70 text-text shrink-0">
                             {g.hubModel}
                           </span>
                         )}
                         {g.code && (
-                          <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-apple-accent/10 text-apple-accent dark:bg-apple-accent/20 font-bold tracking-wide border border-apple-accent/20 shrink-0">
+                          <span className="text-[11px] font-mono px-2.5 py-0.5 rounded-pill bg-accent-soft text-accent font-medium tracking-wide shrink-0">
                             {g.code}
                           </span>
                         )}
                       </div>
-                      <div className="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-1.5 mt-2 min-w-0 overflow-hidden">
-                        <MapPin className="w-3.5 h-3.5 shrink-0 text-apple-accent" />
-                        <span className="font-semibold text-gray-800 dark:text-gray-200 shrink-0 whitespace-nowrap">
+                      <div className="text-[12px] text-muted flex items-center gap-1.5 mt-2 min-w-0 overflow-hidden">
+                        <MapPin className="w-3.5 h-3.5 shrink-0 text-accent" />
+                        <span className="font-medium text-text shrink-0 whitespace-nowrap">
                           {g.city ? `${g.city}` : ''}{g.state ? `, ${g.state}` : ''}
                         </span>
                         {(g.address || g.locationAddress || g.location) && (
                           <>
-                            <span className="text-gray-300 dark:text-gray-600 shrink-0">•</span>
-                            <span className="truncate text-gray-500 dark:text-gray-400">
+                            <span className="text-border-strong shrink-0">•</span>
+                            <span className="truncate text-muted">
                               {g.address || g.locationAddress || g.location}
                             </span>
                           </>
@@ -929,65 +933,67 @@ export const Godowns: React.FC = () => {
                       {getStatusBadge(g.status || g.hubStatus || 'ACTIVE')}
                       <button
                         onClick={(e) => openEditModal(g, e)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-gray-600 hover:bg-black/5 dark:hover:text-gray-200 dark:hover:bg-white/10 transition-colors"
+                        className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-raised transition-colors"
                         title="Edit Hub"
+                        aria-label="Edit Hub"
                       >
                         <Edit className="w-3.5 h-3.5" />
                       </button>
                       <button
                         onClick={(e) => openDeleteModal(g, e)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-apple-danger hover:bg-apple-danger/10 transition-colors"
+                        className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors"
                         title="Decommission Hub"
+                        aria-label="Decommission Hub"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
                     </div>
                   </div>
 
-                  {/* Key Metrics / Attributes */}
-                  <div className="grid grid-cols-2 gap-2 mt-4 p-3 rounded-xl bg-black/[0.02] dark:bg-white/[0.03] text-xs">
-                    <div>
-                      <span className="text-[10px] text-gray-400 block uppercase tracking-wider">Current Tenant</span>
-                      <span className="font-semibold text-gray-800 dark:text-gray-200 truncate block">
-                        {g.currentTenant || <span className="italic text-gray-400">Not Assigned</span>}
+                  {/* Nested White Block inside Cream Card */}
+                  <div className="grid grid-cols-2 gap-3 mt-4 p-3.5 rounded-lg bg-surface-raised border border-border-ink/80 text-[12px] leading-[16px]">
+                    <div className="min-w-0">
+                      <span className="text-[11px] text-muted block uppercase tracking-wider font-medium">Current Tenant</span>
+                      <span className="font-medium text-text truncate block mt-0.5">
+                        {g.currentTenant || <span className="italic text-faint">Not Assigned</span>}
                       </span>
                     </div>
                     <div>
-                      <span className="text-[10px] text-gray-400 block uppercase tracking-wider">Total Capacity</span>
-                      <span className="font-semibold text-gray-800 dark:text-gray-200">
+                      <span className="text-[11px] text-muted block uppercase tracking-wider font-medium">Total Capacity</span>
+                      <span className="font-medium text-text tabular-nums block mt-0.5">
                         {g.capacitySqFt || g.totalCapacity ? `${(g.capacitySqFt || g.totalCapacity)!.toLocaleString('en-IN')} sq.ft` : 'Optional / N/A'}
                       </span>
                     </div>
                   </div>
 
-                  {/* Highlights Bar: POC, Broadband, CCTV, Licence */}
-                  <div className="mt-3 flex items-center gap-2 flex-wrap text-[11px] text-gray-500 dark:text-gray-400">
+                  {/* Highlights Bar */}
+                  <div className="mt-3.5 flex items-center gap-2 flex-wrap text-[11px] font-medium">
                     {g.hubPocName && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-black/[0.03] dark:bg-white/[0.05]">
-                        <Users className="w-3 h-3 text-gray-400" />
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-surface-raised border border-border/60 text-muted">
+                        <Users className="w-3 h-3" />
                         <span>POC: {g.hubPocName}</span>
                       </span>
                     )}
                     {hasBroadband && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-status-active-bg text-status-active">
                         <Wifi className="w-3 h-3" />
                         <span>{g.broadbandDetails!.length} Broadband</span>
                       </span>
                     )}
                     {g.cctvAccessUrl && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 dark:bg-sky-950/30 dark:text-sky-400">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-status-pending-bg text-status-pending">
                         <Video className="w-3 h-3" />
                         <span>CCTV Configured</span>
                       </span>
                     )}
                     {g.hasLabourLicence && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-400">
-                        <ShieldCheck className="w-3 h-3" />
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-brand-soft text-text">
+                        <ShieldCheck className="w-3 h-3 text-accent" />
                         <span>Labour Lic.</span>
                       </span>
                     )}
                     {g.hasTradeLicence && (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400">
+                      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-pill bg-status-maint-bg text-status-maint">
                         <FileCheck className="w-3 h-3" />
                         <span>Trade Lic.</span>
                       </span>
@@ -996,19 +1002,19 @@ export const Godowns: React.FC = () => {
                 </div>
 
                 {/* Footer Rent & Action */}
-                <div className="mt-5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+                <div className="mt-5 pt-3.5 border-t border-border/70 flex items-center justify-between">
                   <div>
-                    <span className="text-[10px] text-gray-400 uppercase tracking-wider block">
+                    <span className="text-[11px] text-muted uppercase tracking-wider block font-medium">
                       Monthly Rent
                     </span>
-                    <span className="text-base font-bold text-gray-900 dark:text-gray-100">
+                    <span className="text-[17px] leading-[24px] font-medium text-text tabular-nums">
                       {formatCurrency(g.monthlyRent)}
                     </span>
                   </div>
 
-                  <span className="text-xs text-apple-accent font-semibold flex items-center gap-1 group-hover:translate-x-0.5 transition-transform">
+                  <span className="text-[13px] text-accent font-medium flex items-center gap-1 group-hover:translate-x-0.5 transition-transform duration-150">
                     <span>Manage Hub</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
+                    <ExternalLink className="w-3.5 h-3.5" aria-hidden="true" />
                   </span>
                 </div>
               </Card>
@@ -1025,15 +1031,15 @@ export const Godowns: React.FC = () => {
         description="Capture complete hub information, lease timeline, operations, connectivity, CCTV credentials, and licensing details."
         maxWidth="3xl"
       >
-        <form onSubmit={handleSubmit} className="space-y-6 max-h-[75vh] overflow-y-auto px-1 pr-3">
+        <form onSubmit={handleSubmit} className="space-y-6">
 
           {/* SECTION 1: HUB INFORMATION */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
+              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                 1
               </div>
-              <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+              <h4 className="text-[15px] font-medium text-text">
                 1. Hub Information
               </h4>
             </div>
@@ -1186,11 +1192,12 @@ export const Godowns: React.FC = () => {
                 </div>
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
+                  size="sm"
                   onClick={handleRegenerateGoogleLocation}
                   disabled={!formData.location.trim()}
                   title="Re-generate Google Maps link from Location Address"
-                  className="shrink-0 text-xs font-semibold h-11 px-3"
+                  className="shrink-0 h-12 px-4"
                 >
                   Auto-generate
                 </Button>
@@ -1199,7 +1206,7 @@ export const Godowns: React.FC = () => {
                     href={formData.googleLocation}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="h-11 w-11 rounded-xl border border-black/10 dark:border-white/10 hover:bg-black/5 dark:hover:bg-white/5 text-[#0071E3] shrink-0 flex items-center justify-center transition-colors"
+                    className="h-12 w-12 rounded-pill border border-border bg-surface hover:bg-surface-sunken text-text shrink-0 flex items-center justify-center transition-colors duration-150"
                     title="Open Google Location preview in new tab"
                   >
                     <ExternalLink className="w-4 h-4" />
@@ -1210,31 +1217,33 @@ export const Godowns: React.FC = () => {
           </div>
 
           {/* SECTION 2: LEASE INFORMATION */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
+              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                 2
               </div>
-              <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+              <h4 className="text-[15px] font-medium text-text">
                 2. Lease Information
               </h4>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <FormField label="Lease Start Date">
-                <Input
-                  type="date"
+                <DatePickerField
+                  compact
                   value={formData.leaseStartDate}
-                  onChange={(e) => handleStartDateChange(e.target.value)}
+                  onChange={handleStartDateChange}
+                  placeholder="Select start date"
                 />
               </FormField>
 
               <FormField label="Lease End Date (Must be after Start Date)">
-                <Input
-                  type="date"
-                  min={formData.leaseStartDate || undefined}
+                <DatePickerField
+                  compact
+                  minDate={formData.leaseStartDate || undefined}
                   value={formData.leaseEndDate}
-                  onChange={(e) => handleEndDateChange(e.target.value)}
+                  onChange={handleEndDateChange}
+                  placeholder="Select end date"
                 />
               </FormField>
 
@@ -1246,21 +1255,21 @@ export const Godowns: React.FC = () => {
                     placeholder="e.g. 12, 24, 36..."
                     value={formData.leaseDurationMonths || ''}
                     onChange={(e) => setFormData({ ...formData, leaseDurationMonths: parseInt(e.target.value) || 0 })}
-                    className="pl-9 font-semibold"
+                    className="pl-10 font-medium tabular-nums"
                   />
-                  <Clock className="w-4 h-4 text-apple-accent absolute left-3 top-3 pointer-events-none" />
+                  <Clock className="w-4 h-4 text-accent absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </FormField>
             </div>
           </div>
 
           {/* SECTION 3: OPERATIONS INFORMATION */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
+              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                 3
               </div>
-              <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100">
+              <h4 className="text-[15px] font-medium text-text">
                 3. Operations Information
               </h4>
             </div>
@@ -1287,13 +1296,13 @@ export const Godowns: React.FC = () => {
           </div>
 
           {/* SECTION 4: CCTV DETAILS */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
+              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                 4
               </div>
-              <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                <Video className="w-4 h-4 text-apple-accent" />
+              <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
+                <Video className="w-4 h-4 text-accent" />
                 <span>4. CCTV Details</span>
               </h4>
             </div>
@@ -1314,12 +1323,12 @@ export const Godowns: React.FC = () => {
                     placeholder="••••••••"
                     value={formData.cctvPassword}
                     onChange={(e) => setFormData({ ...formData, cctvPassword: e.target.value })}
-                    className="pr-10"
+                    className="pr-11"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 transition-colors"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
                     title={showPassword ? 'Hide password' : 'Show password'}
                   >
                     {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
@@ -1338,26 +1347,25 @@ export const Godowns: React.FC = () => {
           </div>
 
           {/* SECTION 5: LABOUR LICENCE */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center justify-between pb-2.5 border-b border-border/70">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                   5
                 </div>
-                <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-apple-accent" />
+                <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
+                  <ShieldCheck className="w-4 h-4 text-accent" />
                   <span>5. Labour Licence</span>
                 </h4>
               </div>
 
-              {/* Yes / No Radio Toggle */}
-              <div className="flex items-center gap-1 bg-black/[0.05] dark:bg-white/[0.08] p-1 rounded-xl">
+              <div className="flex items-center gap-1 bg-surface-sunken p-1 rounded-pill border border-border/60">
                 <button
                   type="button"
                   onClick={() => handleLabourLicenceToggle(true)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${formData.hasLabourLicence
-                      ? 'bg-apple-accent text-white shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                  className={`h-8 px-4 rounded-pill text-xs font-medium transition-all duration-150 ${formData.hasLabourLicence
+                      ? 'bg-brand text-brand-contrast shadow-sm'
+                      : 'text-muted hover:text-text'
                     }`}
                 >
                   Yes
@@ -1365,9 +1373,9 @@ export const Godowns: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleLabourLicenceToggle(false)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${!formData.hasLabourLicence
-                      ? 'bg-gray-700 text-white shadow-sm dark:bg-gray-600'
-                      : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                  className={`h-8 px-4 rounded-pill text-xs font-medium transition-all duration-150 ${!formData.hasLabourLicence
+                      ? 'bg-brand text-brand-contrast shadow-sm'
+                      : 'text-muted hover:text-text'
                     }`}
                 >
                   No
@@ -1378,52 +1386,51 @@ export const Godowns: React.FC = () => {
             {formData.hasLabourLicence ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 animate-fadeIn">
                 <FormField label="Licence Start Date" required>
-                  <Input
-                    type="date"
+                  <DatePickerField
+                    compact
                     value={formData.labourLicenceStartDate}
-                    onChange={(e) => setFormData({ ...formData, labourLicenceStartDate: e.target.value })}
-                    required
+                    onChange={(val) => setFormData({ ...formData, labourLicenceStartDate: val })}
+                    placeholder="Select start date"
                   />
                 </FormField>
 
                 <FormField label="Licence Expiry Date (Must be after Start Date)" required>
-                  <Input
-                    type="date"
-                    min={formData.labourLicenceStartDate || undefined}
+                  <DatePickerField
+                    compact
+                    minDate={formData.labourLicenceStartDate || undefined}
                     value={formData.labourLicenceExpiryDate}
-                    onChange={(e) => setFormData({ ...formData, labourLicenceExpiryDate: e.target.value })}
-                    required
+                    onChange={(val) => setFormData({ ...formData, labourLicenceExpiryDate: val })}
+                    placeholder="Select expiry date"
                   />
                 </FormField>
               </div>
             ) : (
-              <p className="text-xs text-gray-400 italic">
+              <p className="text-[12px] text-muted italic">
                 Labour Licence not available for this Hub.
               </p>
             )}
           </div>
 
           {/* SECTION 6: TRADE LICENCE */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center justify-between pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="flex items-center gap-2">
-                <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center justify-between pb-2.5 border-b border-border/70">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                   6
                 </div>
-                <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <FileCheck className="w-4 h-4 text-apple-accent" />
+                <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
+                  <FileCheck className="w-4 h-4 text-accent" />
                   <span>6. Trade Licence</span>
                 </h4>
               </div>
 
-              {/* Yes / No Radio Toggle */}
-              <div className="flex items-center gap-1 bg-black/[0.05] dark:bg-white/[0.08] p-1 rounded-xl">
+              <div className="flex items-center gap-1 bg-surface-sunken p-1 rounded-pill border border-border/60">
                 <button
                   type="button"
                   onClick={() => handleTradeLicenceToggle(true)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${formData.hasTradeLicence
-                      ? 'bg-apple-accent text-white shadow-sm'
-                      : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                  className={`h-8 px-4 rounded-pill text-xs font-medium transition-all duration-150 ${formData.hasTradeLicence
+                      ? 'bg-brand text-brand-contrast shadow-sm'
+                      : 'text-muted hover:text-text'
                     }`}
                 >
                   Yes
@@ -1431,9 +1438,9 @@ export const Godowns: React.FC = () => {
                 <button
                   type="button"
                   onClick={() => handleTradeLicenceToggle(false)}
-                  className={`px-3 py-1 rounded-lg text-xs font-semibold transition-all ${!formData.hasTradeLicence
-                      ? 'bg-gray-700 text-white shadow-sm dark:bg-gray-600'
-                      : 'text-gray-500 hover:text-gray-900 dark:hover:text-white'
+                  className={`h-8 px-4 rounded-pill text-xs font-medium transition-all duration-150 ${!formData.hasTradeLicence
+                      ? 'bg-brand text-brand-contrast shadow-sm'
+                      : 'text-muted hover:text-text'
                     }`}
                 >
                   No
@@ -1444,39 +1451,39 @@ export const Godowns: React.FC = () => {
             {formData.hasTradeLicence ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 animate-fadeIn">
                 <FormField label="Licence Start Date" required>
-                  <Input
-                    type="date"
+                  <DatePickerField
+                    compact
                     value={formData.tradeLicenceStartDate}
-                    onChange={(e) => setFormData({ ...formData, tradeLicenceStartDate: e.target.value })}
-                    required
+                    onChange={(val) => setFormData({ ...formData, tradeLicenceStartDate: val })}
+                    placeholder="Select start date"
                   />
                 </FormField>
 
                 <FormField label="Licence Expiry Date (Must be after Start Date)" required>
-                  <Input
-                    type="date"
-                    min={formData.tradeLicenceStartDate || undefined}
+                  <DatePickerField
+                    compact
+                    minDate={formData.tradeLicenceStartDate || undefined}
                     value={formData.tradeLicenceExpiryDate}
-                    onChange={(e) => setFormData({ ...formData, tradeLicenceExpiryDate: e.target.value })}
-                    required
+                    onChange={(val) => setFormData({ ...formData, tradeLicenceExpiryDate: val })}
+                    placeholder="Select expiry date"
                   />
                 </FormField>
               </div>
             ) : (
-              <p className="text-xs text-gray-400 italic">
+              <p className="text-[12px] text-muted italic">
                 Trade Licence not available for this Hub.
               </p>
             )}
           </div>
 
           {/* SECTION 7: FINANCIAL INFORMATION */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
+              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                 7
               </div>
-              <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                <IndianRupee className="w-4 h-4 text-apple-accent" />
+              <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
+                <IndianRupee className="w-4 h-4 text-accent" />
                 <span>7. Financial Information (Numeric, Non-negative, 2 Decimals)</span>
               </h4>
             </div>
@@ -1518,13 +1525,13 @@ export const Godowns: React.FC = () => {
           </div>
 
           {/* SECTION 8: LEASE CONTACT AND OWNER INFORMATION */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08] space-y-3">
-            <div className="flex items-center gap-2 pb-2 border-b border-black/[0.06] dark:border-white/[0.08]">
-              <div className="w-6 h-6 rounded-lg bg-apple-accent/10 text-apple-accent flex items-center justify-center font-bold text-xs">
+          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
+              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
                 8
               </div>
-              <h4 className="text-sm font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                <Building className="w-4 h-4 text-apple-accent" />
+              <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
+                <Building className="w-4 h-4 text-accent" />
                 <span>8. Lease Contact and Owner Information</span>
               </h4>
             </div>
@@ -1568,7 +1575,7 @@ export const Godowns: React.FC = () => {
           </div>
 
           {/* Additional Notes */}
-          <div className="p-4 rounded-2xl bg-black/[0.02] dark:bg-white/[0.03] border border-black/[0.06] dark:border-white/[0.08]">
+          <div className="p-5 rounded-lg bg-surface-raised border border-border/70">
             <FormField label="Internal Notes & Specifications">
               <Textarea
                 placeholder="Any special remarks, dock specifications, maintenance terms..."
@@ -1579,22 +1586,22 @@ export const Godowns: React.FC = () => {
             </FormField>
           </div>
 
-          {/* Modal Actions */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] sticky bottom-0 bg-apple-cardLight/95 dark:bg-apple-cardDark/95 backdrop-blur-md py-2">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              loading={submitting}
-            >
-              {editingGodown ? 'Update Hub' : 'Add Hub'}
-            </Button>
-          </div>
+          {/* Docked Cancel / Save Bar */}
+          <DockBar
+            sticky
+            label={editingGodown ? 'Editing Hub' : 'New Hub'}
+            summary={formData.name.trim() || 'Untitled Facility'}
+            secondaryLabel={formData.monthlyRent ? `Rent ₹${formData.monthlyRent}/mo` : undefined}
+            secondaryAction={{
+              label: 'Cancel',
+              onClick: () => setIsModalOpen(false),
+            }}
+            primaryAction={{
+              label: editingGodown ? 'Update Hub' : 'Add Hub',
+              type: 'submit',
+              loading: submitting,
+            }}
+          />
         </form>
       </Modal>
 
@@ -1610,53 +1617,53 @@ export const Godowns: React.FC = () => {
       >
         <div className="space-y-5">
           {/* Section 1: Associated Data Deletion Notice */}
-          <div className="p-4 rounded-2xl bg-apple-danger/10 border border-apple-danger/25 text-xs space-y-3">
-            <div className="flex items-center gap-2 text-apple-danger font-bold text-sm">
-              <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="p-4 rounded-lg bg-status-danger-bg border border-status-danger/25 text-[13px] space-y-3">
+            <div className="flex items-center gap-2 text-status-danger font-bold text-[14px]">
+              <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Overall Information Removal Warning</span>
             </div>
-            <p className="text-gray-700 dark:text-gray-300 leading-relaxed font-medium">
+            <p className="text-text leading-relaxed font-medium">
               Deleting this Hub facility will permanently remove all overall information and linked records across the entire application:
             </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] text-gray-700 dark:text-gray-300">
-              <div className="p-2.5 rounded-xl bg-white/60 dark:bg-black/20 border border-apple-danger/15 space-y-1">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <CreditCard className="w-3.5 h-3.5 text-apple-danger" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[12px] text-muted">
+              <div className="p-2.5 rounded-md bg-surface border border-status-danger/20 space-y-1">
+                <span className="font-bold text-text flex items-center gap-1.5">
+                  <CreditCard className="w-3.5 h-3.5 text-status-danger" aria-hidden="true" />
                   Financial Records
                 </span>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-muted">
                   {checkingFinance
                     ? 'Checking finance records...'
                     : `${financeStats?.revenueCount || 0} Annual Revenue & ${financeStats?.rentCount || 0} Monthly Rent statements`}
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white/60 dark:bg-black/20 border border-apple-danger/15 space-y-1">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <Users className="w-3.5 h-3.5 text-apple-danger" />
-                  Personnel & Payroll
+              <div className="p-2.5 rounded-md bg-surface border border-status-danger/20 space-y-1">
+                <span className="font-bold text-text flex items-center gap-1.5">
+                  <Users className="w-3.5 h-3.5 text-status-danger" aria-hidden="true" />
+                  Personnel &amp; Payroll
                 </span>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-muted">
                   Assigned staff profiles and all monthly salary payment histories
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white/60 dark:bg-black/20 border border-apple-danger/15 space-y-1">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <Building className="w-3.5 h-3.5 text-apple-danger" />
-                  Assets & Infrastructure
+              <div className="p-2.5 rounded-md bg-surface border border-status-danger/20 space-y-1">
+                <span className="font-bold text-text flex items-center gap-1.5">
+                  <Building className="w-3.5 h-3.5 text-status-danger" aria-hidden="true" />
+                  Assets &amp; Infrastructure
                 </span>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-muted">
                   CCTV configurations, hardware equipment, and broadband lines
                 </p>
               </div>
 
-              <div className="p-2.5 rounded-xl bg-white/60 dark:bg-black/20 border border-apple-danger/15 space-y-1">
-                <span className="font-bold text-gray-900 dark:text-gray-100 flex items-center gap-1.5">
-                  <FileText className="w-3.5 h-3.5 text-apple-danger" />
-                  Operations & Ledgers
+              <div className="p-2.5 rounded-md bg-surface border border-status-danger/20 space-y-1">
+                <span className="font-bold text-text flex items-center gap-1.5">
+                  <FileText className="w-3.5 h-3.5 text-status-danger" aria-hidden="true" />
+                  Operations &amp; Ledgers
                 </span>
-                <p className="text-gray-600 dark:text-gray-400">
+                <p className="text-muted">
                   Rent ledger invoices, utility bill records, and petty cash entries
                 </p>
               </div>
@@ -1664,25 +1671,25 @@ export const Godowns: React.FC = () => {
           </div>
 
           {/* Section 2: Confirmation Checkbox */}
-          <div className="p-3.5 rounded-xl bg-black/[0.03] dark:bg-white/[0.04] border border-black/[0.08] dark:border-white/[0.1] text-xs">
+          <div className="p-3.5 rounded-md bg-surface-sunken border border-border text-[13px]">
             <label className="flex items-start gap-3 cursor-pointer select-none">
               <input
                 type="checkbox"
                 checked={confirmDeleteOverall}
                 onChange={(e) => setConfirmDeleteOverall(e.target.checked)}
-                className="mt-0.5 w-4 h-4 rounded border-gray-300 text-apple-danger focus:ring-apple-danger/20 cursor-pointer"
+                className="mt-0.5 w-4 h-4 rounded border-border text-status-danger focus:ring-status-danger/20 cursor-pointer"
               />
-              <span className="text-gray-800 dark:text-gray-200 leading-snug">
+              <span className="text-text leading-snug">
                 I understand this action is irreversible. Please delete <strong>{hubToDelete?.name} ({hubToDelete?.code})</strong> and <strong>permanently purge all overall related information</strong> across Finance, Staff, Assets, and Operations.
               </span>
             </label>
           </div>
 
           {/* Modal Buttons */}
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-border">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               disabled={deletingHub}
               onClick={() => setHubToDelete(null)}
             >
@@ -1690,13 +1697,13 @@ export const Godowns: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               disabled={deletingHub || !confirmDeleteOverall}
               loading={deletingHub}
-              icon={<Trash2 className="w-4 h-4" />}
+              icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
               onClick={confirmDeleteHub}
             >
-              Permanently Delete Hub & All Info
+              Permanently Delete Hub &amp; All Info
             </Button>
           </div>
         </div>

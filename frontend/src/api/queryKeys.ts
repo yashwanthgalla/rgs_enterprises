@@ -33,6 +33,8 @@ export const queryKeys = {
     revenues: (filters?: Record<string, any>) => ['finance', 'revenues', filters || {}] as const,
     rents: (filters?: Record<string, any>) => ['finance', 'rents', filters || {}] as const,
     rentEntries: (filters?: Record<string, any>) => ['finance', 'rentEntries', filters || {}] as const,
+    taxInvoices: (filters?: Record<string, any>) => ['finance', 'taxInvoices', filters || {}] as const,
+    nextInvoiceNumber: (state?: string) => ['finance', 'taxInvoices', 'nextNumber', state || 'Telangana'] as const,
   },
   expenses: {
     all: ['expenses'] as const,

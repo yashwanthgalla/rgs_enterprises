@@ -42,7 +42,7 @@ export const Modal: React.FC<ModalProps> = ({
 
   if (!isOpen) return null;
 
-  const maxWidths = {
+  const maxWidths: Record<NonNullable<ModalProps['maxWidth']>, string> = {
     sm: 'max-w-sm',
     md: 'max-w-md',
     lg: 'max-w-lg',
@@ -53,48 +53,54 @@ export const Modal: React.FC<ModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Frosted Backdrop */}
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-heading"
+    >
       <div
-        className="fixed inset-0 bg-black/40 backdrop-blur-md animate-fadeIn"
+        className="fixed inset-0 bg-black/70 backdrop-blur-sm animate-fadeIn duration-220 ease-out"
         onClick={onClose}
+        aria-hidden="true"
       />
 
-      {/* Modal Dialog Card */}
       <div
         className={twMerge(
           clsx(
-            'relative w-full rounded-3xl glass-modal overflow-hidden z-10 animate-scaleUp max-h-[90vh] flex flex-col',
+            'relative w-full rounded-modal bg-surface-raised opacity-100 border border-border-ink shadow-pop overflow-hidden z-10 animate-scaleUp duration-220 ease-out max-h-[90vh] flex flex-col',
             maxWidths[maxWidth]
           )
         )}
       >
-        {/* Header */}
-        <div className="flex items-start justify-between p-6 pb-4 border-b border-black/[0.06] dark:border-white/[0.08]">
-          <div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <div className="flex items-start justify-between gap-4 px-6 py-5 lg:px-7 border-b border-border-ink/25">
+          <div className="min-w-0">
+            <h3
+              id="modal-heading"
+              className="text-[20px] leading-[28px] font-medium tracking-[-0.015em] text-text"
+            >
               {title}
             </h3>
             {description && (
-              <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+              <p className="text-[13px] leading-[18px] text-muted mt-1">
                 {description}
               </p>
             )}
           </div>
           <button
+            type="button"
             onClick={onClose}
-            className="p-1.5 rounded-full text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
+            aria-label="Close dialog"
+            className="w-10 h-10 touch-target-icon rounded-pill inline-flex items-center justify-center bg-surface-raised text-muted hover:text-text hover:bg-surface-sunken border border-border-ink/70 transition-all duration-150 ease-out active:scale-[0.97] shrink-0"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Scrollable Content */}
-        <div className="p-6 overflow-y-auto flex-1">
+        <div className="p-6 lg:p-7 overflow-y-auto flex-1">
           {children}
         </div>
       </div>
     </div>
   );
 };
-

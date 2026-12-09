@@ -19,6 +19,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { Modal } from '../components/ui/Modal';
+import { DatePickerField } from '../components/ui/DatePickerField';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
@@ -219,12 +220,12 @@ export const StaffDirectory: React.FC = () => {
   return (
     <div className="space-y-6 animate-fadeIn">
       {/* Top Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            Personnel & Security Directory
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
+            Personnel &amp; <span className="font-normal">Directory</span>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
             Supervisors, 24/7 security guards, maintenance crew, and payroll dispatches
           </p>
         </div>
@@ -232,8 +233,7 @@ export const StaffDirectory: React.FC = () => {
           {!isViewer && (
             <Button
               onClick={openCreateModal}
-              icon={<Plus className="w-4 h-4" />}
-              className="rounded-xl shadow-apple-sm"
+              icon={<Plus className="w-4 h-4" aria-hidden="true" />}
             >
               Add Staff Member
             </Button>
@@ -242,24 +242,24 @@ export const StaffDirectory: React.FC = () => {
 
       {/* KPI Cards */}
       <div className={`grid grid-cols-1 ${isAdmin ? 'sm:grid-cols-2' : ''} gap-4`}>
-        <Card className="p-4 flex items-center justify-between">
-          <div>
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Total Active Staff</span>
-            <p className="text-xl font-bold text-gray-900 dark:text-gray-100 mt-0.5">{staffList.length} Personnel</p>
+        <Card className="p-5 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[12px] font-medium uppercase tracking-wider text-muted block">Total Active Staff</span>
+            <p className="text-[22px] sm:text-[24px] leading-[28px] font-medium text-text tabular-nums mt-1">{staffList.length} Personnel</p>
           </div>
-          <div className="p-2.5 rounded-xl bg-apple-accent/10 text-apple-accent">
-            <Users className="w-5 h-5" />
+          <div className="w-10 h-10 rounded-pill bg-brand-soft text-text flex items-center justify-center shrink-0">
+            <Users className="w-4 h-4" aria-hidden="true" />
           </div>
         </Card>
 
         {isAdmin && (
-          <Card className="p-4 flex items-center justify-between">
-            <div>
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Monthly Payroll Obligation</span>
-              <p className="text-xl font-bold text-gray-900 dark:text-gray-100 mt-0.5">{formatCurrency(totalPayroll)}</p>
+          <Card className="p-5 flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className="text-[12px] font-medium uppercase tracking-wider text-muted block">Monthly Payroll Obligation</span>
+              <p className="text-[22px] sm:text-[24px] leading-[28px] font-medium text-text tabular-nums mt-1 break-words">{formatCurrency(totalPayroll)}</p>
             </div>
-            <div className="p-2.5 rounded-xl bg-apple-success/10 text-apple-success">
-              <DollarSign className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-pill bg-status-active-bg text-status-active flex items-center justify-center shrink-0">
+              <DollarSign className="w-4 h-4" aria-hidden="true" />
             </div>
           </Card>
         )}
@@ -268,21 +268,23 @@ export const StaffDirectory: React.FC = () => {
       {/* Search Bar */}
       <div className="relative w-full">
         <Input
+          type="search"
+          pill
           placeholder="Search by staff name, designation, or phone number..."
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="pl-9"
+          className="pl-11"
         />
-        <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+        <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
       </div>
 
       {/* Staff Grid */}
       {loading ? (
-        <div className="py-16 text-center text-xs text-gray-400">
+        <div className="py-16 text-center text-[13px] text-muted">
           Loading staff directory...
         </div>
       ) : filteredStaff.length === 0 ? (
-        <Card className="p-10 text-center text-xs text-gray-400">
+        <Card className="p-10 text-center text-[13px] text-muted">
           No personnel recorded. Add your security team and warehouse staff.
         </Card>
       ) : (
@@ -290,29 +292,29 @@ export const StaffDirectory: React.FC = () => {
           {filteredStaff.map((staff) => (
             <Card key={staff.id} className="p-5 flex flex-col justify-between">
               <div>
-                <div className="flex items-start justify-between">
+                <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="font-bold text-sm text-gray-900 dark:text-gray-100">{staff.fullName}</h3>
-                    <p className="text-xs text-apple-accent font-medium mt-0.5">{staff.role}</p>
+                    <h3 className="font-display font-bold text-[16px] leading-[24px] text-text">{staff.fullName}</h3>
+                    <p className="text-[12px] text-brand font-semibold mt-0.5">{staff.role}</p>
                   </div>
-                  <Badge variant={staff.status === 'ACTIVE' ? 'success' : 'neutral'} size="sm">
+                  <Badge variant={staff.status === 'ACTIVE' ? 'active' : 'closed'} size="sm">
                     {staff.status}
                   </Badge>
                 </div>
 
-                <div className="mt-4 space-y-2 text-xs text-gray-600 dark:text-gray-300">
+                <div className="mt-4 space-y-2 text-[13px] leading-[18px] text-muted">
                   <p className="flex items-center gap-2">
-                    <Phone className="w-3.5 h-3.5 text-gray-400" />
-                    <span>{staff.phoneNumber}</span>
+                    <Phone className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
+                    <span className="tabular-nums">{staff.phoneNumber}</span>
                   </p>
                   {staff.email && (
                     <p className="flex items-center gap-2">
-                      <Mail className="w-3.5 h-3.5 text-gray-400" />
+                      <Mail className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
                       <span>{staff.email}</span>
                     </p>
                   )}
                   <p className="flex items-center gap-2">
-                    <Building className="w-3.5 h-3.5 text-gray-400" />
+                    <Building className="w-3.5 h-3.5 text-faint" aria-hidden="true" />
                     <span>
                       {staff.godownId
                         ? `[${staff.godownCode || (godowns.find((g) => g.id === staff.godownId)?.code) || `Hub #${staff.godownId}`}] ${staff.godownName || (godowns.find((g) => g.id === staff.godownId)?.erpName) || ''}`
@@ -322,10 +324,10 @@ export const StaffDirectory: React.FC = () => {
                 </div>
               </div>
 
-              <div className="mt-5 pt-3 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between">
+              <div className="mt-5 pt-3 border-t border-border flex items-center justify-between">
                 <div>
-                  <span className="text-[10px] text-gray-400 uppercase tracking-wider block">Salary</span>
-                  <span className="text-sm font-bold text-gray-900 dark:text-gray-100">
+                  <span className="text-[11px] text-muted uppercase tracking-wider block">Salary</span>
+                  <span className="font-display text-[15px] font-bold text-text tabular-nums">
                     {!isViewer ? formatCurrency(staff.monthlySalary) : '••••••'}
                   </span>
                 </div>
@@ -334,7 +336,7 @@ export const StaffDirectory: React.FC = () => {
                   {isAdmin && (
                     <Button
                       size="sm"
-                      variant="outline"
+                      variant="secondary"
                       onClick={() => {
                         setSelectedStaff(staff);
                         setSalaryData({
@@ -345,27 +347,31 @@ export const StaffDirectory: React.FC = () => {
                         });
                         setIsSalaryModalOpen(true);
                       }}
-                      icon={<CreditCard className="w-3.5 h-3.5" />}
+                      icon={<CreditCard className="w-3.5 h-3.5" aria-hidden="true" />}
                     >
                       Pay
                     </Button>
                   )}
                   {!isViewer && (
                     <button
+                      type="button"
                       onClick={() => openEditModal(staff)}
-                      className="p-1.5 rounded-lg text-gray-400 hover:text-apple-accent hover:bg-apple-accent/10 transition-colors"
+                      className="p-2 rounded-md text-muted hover:text-brand hover:bg-brand-soft transition-colors duration-120"
                       title="Edit Staff Member"
+                      aria-label="Edit Staff Member"
                     >
-                      <Edit className="w-3.5 h-3.5" />
+                      <Edit className="w-4 h-4" />
                     </button>
                   )}
                   {!isViewer && (
                     <button
+                      type="button"
                       onClick={() => setStaffToDelete(staff)}
-                      className="p-1.5 rounded-lg text-gray-400 hover:text-apple-danger hover:bg-apple-danger/10 transition-colors"
+                      className="p-2 rounded-md text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors duration-120"
                       title="Remove Staff"
+                      aria-label="Remove Staff"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -454,8 +460,8 @@ export const StaffDirectory: React.FC = () => {
             </Select>
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button type="button" variant="outline" onClick={() => {
+          <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
+            <Button type="button" variant="secondary" onClick={() => {
               setIsModalOpen(false);
               setEditingStaff(null);
             }}>
@@ -487,11 +493,11 @@ export const StaffDirectory: React.FC = () => {
             </FormField>
 
             <FormField label="Disbursement Date" required>
-              <Input
-                type="date"
+              <DatePickerField
+                compact
                 value={salaryData.paymentDate}
-                onChange={(e) => setSalaryData({ ...salaryData, paymentDate: e.target.value })}
-                required
+                onChange={(val) => setSalaryData({ ...salaryData, paymentDate: val })}
+                placeholder="Select date"
               />
             </FormField>
           </div>
@@ -516,8 +522,8 @@ export const StaffDirectory: React.FC = () => {
             </Select>
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button type="button" variant="outline" onClick={() => setIsSalaryModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="secondary" onClick={() => setIsSalaryModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={submitting}>
@@ -536,25 +542,25 @@ export const StaffDirectory: React.FC = () => {
         maxWidth="md"
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-apple-danger/5 border border-apple-danger/20 flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-apple-danger/10 text-apple-danger shrink-0 mt-0.5">
-              <AlertTriangle className="w-5 h-5" />
+          <div className="p-4 rounded-lg bg-status-danger-bg border border-status-danger/25 flex items-start gap-3">
+            <div className="p-2 rounded-md bg-surface text-status-danger shrink-0 mt-0.5">
+              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <p className="text-[14px] font-semibold text-text">
                 Are you sure you want to remove this staff record?
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-                You are about to remove <strong>{staffToDelete?.fullName}</strong> ({staffToDelete?.role})
+              <p className="text-[13px] text-muted leading-relaxed">
+                You are about to remove <strong className="text-text">{staffToDelete?.fullName}</strong> ({staffToDelete?.role})
                 {staffToDelete?.godownName ? ` from ${staffToDelete.godownName}` : ''}. This record will be permanently deleted from the directory.
               </p>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setStaffToDelete(null)}
               disabled={isDeleting}
             >
@@ -562,10 +568,10 @@ export const StaffDirectory: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={handleConfirmDeleteStaff}
               loading={isDeleting}
-              icon={<Trash2 className="w-4 h-4" />}
+              icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
             >
               Delete Staff Record
             </Button>

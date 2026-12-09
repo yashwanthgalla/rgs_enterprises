@@ -1,9 +1,5 @@
 import React, { useState } from 'react';
 import {
-  ShieldCheck,
-  User,
-  Lock,
-  Mail,
   Save,
   Key,
 } from 'lucide-react';
@@ -93,25 +89,25 @@ export const Settings: React.FC = () => {
     <div className="space-y-8 animate-fadeIn max-w-4xl">
       {/* Top Header */}
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-          Settings & Account Security
+        <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
+          Settings &amp; <span className="font-normal">Security</span>
         </h1>
-        <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+        <p className="text-[14px] leading-[22px] text-muted mt-1">
           Update your administrator credentials, email, and password security
         </p>
       </div>
 
       {/* Admin Profile & Password */}
-      <Card className="p-6">
-        <div className="flex items-center gap-3 pb-5 border-b border-black/[0.06] dark:border-white/[0.08]">
-          <div className="p-2.5 rounded-2xl bg-apple-accent/10 text-apple-accent">
-            <Key className="w-5 h-5" />
+      <Card variant="form" padded>
+        <div className="flex items-center gap-3 pb-5 border-b border-border/70">
+          <div className="w-11 h-11 rounded-pill bg-accent-soft text-accent flex items-center justify-center shrink-0">
+            <Key className="w-5 h-5" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-sm font-bold text-gray-900 dark:text-gray-100">
-              Administrator Credentials & Profile
+            <h2 className="text-[20px] leading-[28px] font-medium text-text">
+              Administrator Credentials &amp; Profile
             </h2>
-            <p className="text-xs text-gray-400">
+            <p className="text-[12px] leading-[16px] text-muted">
               Signed in as {user?.role || 'ADMIN'}
             </p>
           </div>
@@ -145,8 +141,8 @@ export const Settings: React.FC = () => {
             />
           </FormField>
 
-          <div className="pt-4 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <h3 className="text-xs font-bold uppercase tracking-wider text-gray-500 mb-3">
+          <div className="pt-4 border-t border-border">
+            <h3 className="text-[12px] leading-[16px] font-semibold uppercase tracking-wider text-muted mb-3">
               Change Password (Leave blank to keep current)
             </h3>
 

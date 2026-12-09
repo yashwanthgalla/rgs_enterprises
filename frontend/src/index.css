@@ -2,79 +2,266 @@
 @tailwind components;
 @tailwind utilities;
 
-@layer base {
-  :root {
-    color-scheme: light;
-  }
+:root {
+  color-scheme: light;
 
+  /* Canvas and surfaces */
+  --bg-from: #F9E7E0;
+  --bg-to: #EFB48A;
+  --bg: #F9E7E0;
+  --surface: #FBF1EC;
+  --surface-raised: #FFFFFF;
+  --surface-sunken: #F3E2DA;
+  --surface-glass: rgba(255, 255, 255, 0.55);
+  --border: #D9C3B8;
+  --border-strong: #141010;
+  --border-ink: #0A0A0A;
+
+  /* Text */
+  --text: #141010;
+  --text-muted: #5C4E49;
+  --text-faint: #7A6A64;
+  --text-disabled: #A89992;
+
+  /* Primary = black */
+  --brand: #0A0A0A;
+  --brand-hover: #262121;
+  --brand-pressed: #000000;
+  --brand-contrast: #FFFFFF;
+  --brand-soft: #EFE3DD;
+
+  /* Accent = ember orange */
+  --accent: #C2570C;
+  --accent-hover: #A84A08;
+  --accent-pressed: #8F3E06;
+  --accent-contrast: #FFFFFF;
+  --accent-soft: #FCE6D6;
+  --hero-from: #B8500A;
+  --hero-to: #F08A2E;
+
+  /* Badge */
+  --badge: #FFE23A;
+  --badge-contrast: #141010;
+
+  /* Dock and sidebar */
+  --dock: #0A0A0A;
+  --dock-text: #FFFFFF;
+  --dock-muted: #C9BDB7;
+  --sidebar: #0A0A0A;
+  --sidebar-text: #FFFFFF;
+  --sidebar-muted: #BFB3AD;
+  --sidebar-active-bg: #FFFFFF;
+  --sidebar-active-text: #0A0A0A;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #0A0A0A;
+  --sidebar-accent: rgba(255, 255, 255, 0.12);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, 0.16);
+  --sidebar-ring: #FFE23A;
+
+  /* Status (always pair with icon or label) */
+  --status-active: #15803D;
+  --status-active-bg: #E2F3E8;
+  --status-maint: #B45309;
+  --status-maint-bg: #FDEBCF;
+  --status-pending: #1D4ED8;
+  --status-pending-bg: #E3EAFC;
+  --status-closed: #57534E;
+  --status-closed-bg: #ECE6E2;
+  --status-danger: #B91C1C;
+  --status-danger-bg: #FBE3E1;
+
+  /* Charts */
+  --chart-1: #0A0A0A;
+  --chart-2: #C2570C;
+  --chart-3: #F5A25D;
+  --chart-4: #8C6B5E;
+  --chart-5: #1D4ED8;
+  --chart-6: #15803D;
+
+  --ring: #0A0A0A;
+  --shadow-card: 0 10px 30px rgba(120, 60, 20, 0.10);
+  --shadow-pop: 0 16px 40px rgba(60, 25, 5, 0.22);
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg-from: #1A1210;
+  --bg-to: #0B0706;
+  --bg: #1A1210;
+  --surface: #221916;
+  --surface-raised: #2C211D;
+  --surface-sunken: #150E0C;
+  --surface-glass: rgba(255, 255, 255, 0.08);
+  --border: #3A2C27;
+  --border-strong: #6A554C;
+  --border-ink: rgba(255, 255, 255, 0.25);
+
+  --text: #F6EDE9;
+  --text-muted: #C2B2AB;
+  --text-faint: #A39289;
+  --text-disabled: #6F6059;
+
+  --brand: #FFFFFF;
+  --brand-hover: #EDE3DE;
+  --brand-pressed: #D9CCC5;
+  --brand-contrast: #0A0A0A;
+  --brand-soft: #33261F;
+
+  --accent: #FF9A4D;
+  --accent-hover: #FFAE70;
+  --accent-pressed: #F08433;
+  --accent-contrast: #1C0C00;
+  --accent-soft: #3D2414;
+  --hero-from: #8F3E06;
+  --hero-to: #D9701C;
+
+  --badge: #FFE23A;
+  --badge-contrast: #141010;
+
+  --dock: #000000;
+  --dock-text: #FFFFFF;
+  --dock-muted: #B5A8A1;
+  --sidebar: #000000;
+  --sidebar-text: #FFFFFF;
+  --sidebar-muted: #A99C95;
+  --sidebar-active-bg: #FFFFFF;
+  --sidebar-active-text: #0A0A0A;
+  --sidebar-foreground: #FFFFFF;
+  --sidebar-primary: #FFFFFF;
+  --sidebar-primary-foreground: #0A0A0A;
+  --sidebar-accent: rgba(255, 255, 255, 0.12);
+  --sidebar-accent-foreground: #FFFFFF;
+  --sidebar-border: rgba(255, 255, 255, 0.16);
+  --sidebar-ring: #FFE23A;
+
+  --status-active: #4ADE80;
+  --status-active-bg: #13301F;
+  --status-maint: #FBBF24;
+  --status-maint-bg: #35270B;
+  --status-pending: #8CB0FF;
+  --status-pending-bg: #172451;
+  --status-closed: #B5ADA8;
+  --status-closed-bg: #2A2522;
+  --status-danger: #FF8A8A;
+  --status-danger-bg: #3C1818;
+
+  /* Charts */
+  --chart-1: #FFFFFF;
+  --chart-2: #FF9A4D;
+  --chart-3: #FFC38F;
+  --chart-4: #C2A89B;
+  --chart-5: #8CB0FF;
+  --chart-6: #4ADE80;
+
+  --ring: #FFFFFF;
+  --shadow-card: 0 10px 30px rgba(0, 0, 0, 0.45);
+  --shadow-pop: 0 16px 40px rgba(0, 0, 0, 0.6);
+}
+
+@layer base {
   body {
-    font-family: "Inter Tight", "Inter", -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-    background-color: #F8F9FA;
-    color: #111827;
-    letter-spacing: -0.01em;
-    line-height: 1.6;
+    font-family: "Manrope", "Inter", sans-serif;
+    background: linear-gradient(180deg, var(--bg-from), var(--bg-to)) fixed;
+    color: var(--text);
+    font-size: 14px;
+    line-height: 22px;
+    font-weight: 400;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
-  h1, h2, h3, h4, h5, h6 {
-    font-family: "Inter Tight", "Inter", sans-serif;
-    letter-spacing: -0.03em;
-    line-height: 1.2;
-    font-weight: 700;
-    color: #111827;
+  h1 {
+    font-family: "Manrope", "Inter", sans-serif;
+    font-weight: 300;
+    letter-spacing: -0.02em;
+    color: var(--text);
+  }
+
+  h2 {
+    font-family: "Manrope", "Inter", sans-serif;
+    font-weight: 400;
+    letter-spacing: -0.015em;
+    color: var(--text);
+  }
+
+  h3, h4, h5, h6 {
+    font-family: "Manrope", "Inter", sans-serif;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+    color: var(--text);
   }
 
   *:focus-visible {
-    outline: 2px solid #0071E3 !important;
-    outline-offset: 2px !important;
+    outline: 2px solid var(--ring);
+    outline-offset: 3px;
+  }
+  :root {
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+  .dark {
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
   }
 }
 
-/* White Clean Panels and Cards */
-.glass-panel {
-  background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
-.dark .glass-panel {
-  background: #1C1C1E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 1.25rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.2);
+@media (pointer: coarse) {
+  .touch-target-sm,
+  .touch-target-md,
+  .touch-target {
+    min-height: 44px;
+  }
+  .touch-target-icon {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Transitional surface helpers (28px cream cards, 32px elevated popovers) */
+.glass-panel,
 .glass-card {
-  background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 1rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.04);
-}
-
-.dark .glass-card {
-  background: #1C1C1E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 1rem;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.2);
+  background: var(--surface);
+  border: 1px solid var(--border-ink);
+  border-radius: 28px;
+  box-shadow: var(--shadow-card);
 }
 
 .glass-modal {
-  background: #FFFFFF;
-  border: 1px solid #E5E7EB;
-  border-radius: 1.5rem;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.05);
+  background: var(--surface-raised);
+  border: 1px solid var(--border-ink);
+  border-radius: 32px;
+  box-shadow: var(--shadow-pop);
 }
 
-.dark .glass-modal {
-  background: #1C1C1E;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  border-radius: 1.5rem;
-  box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.2);
-}
-
-/* Background Brand Watermark - Ultra-Subtle Ambient Mark */
+/* Subtle ambient background mark */
 .site-bg-watermark {
   position: fixed;
   inset: 0;
@@ -84,41 +271,41 @@
   background-position: center center;
   background-repeat: no-repeat;
   background-size: min(420px, 60vw);
-  opacity: 0.035;
+  opacity: 0.02;
   filter: grayscale(100%);
   mix-blend-mode: multiply;
-  transition: opacity 0.3s ease;
+  transition: opacity 320ms ease-out;
 }
 
 @media (min-width: 1024px) {
   .app-shell-watermark {
-    left: 16rem;
+    left: 18.5rem;
   }
   .app-shell-watermark-collapsed {
-    left: 5rem;
+    left: 7rem;
   }
 }
 
 .dark .site-bg-watermark {
-  opacity: 0.025;
+  opacity: 0.02;
   filter: grayscale(100%) invert(1) brightness(0.9);
   mix-blend-mode: screen;
 }
 
-/* Subtle clean scrollbar */
+/* Warm scrollbar */
 ::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
+  width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #F8F9FA;
+  background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #D1D5DB;
+  background: var(--border-strong);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #9CA3AF;
+  background: var(--text-faint);
 }
 
 /* TipTap WYSIWYG Editor Styles */
@@ -126,14 +313,14 @@
   min-height: 220px;
   outline: none;
   font-family: inherit;
-  font-size: 0.875rem;
-  line-height: 1.625;
+  font-size: 14px;
+  line-height: 22px;
 }
 
 .tiptap.ProseMirror p.is-editor-empty:first-child::before {
   content: attr(data-placeholder);
   float: left;
-  color: #9CA3AF;
+  color: var(--text-faint);
   pointer-events: none;
   height: 0;
 }
@@ -151,32 +338,30 @@
 }
 
 .tiptap.ProseMirror blockquote {
-  border-left: 3px solid #0071E3;
+  border-left: 3px solid var(--accent);
   padding-left: 0.875rem;
   margin: 0.5rem 0;
-  color: #4B5563;
+  color: var(--text-muted);
   font-style: italic;
 }
 
-.dark .tiptap.ProseMirror blockquote {
-  color: #9CA3AF;
-  border-left-color: #3894FF;
-}
-
 .tiptap.ProseMirror h1 {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 500;
   margin: 0.75rem 0 0.25rem;
 }
 
 .tiptap.ProseMirror h2 {
-  font-size: 1.125rem;
-  font-weight: 700;
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 500;
   margin: 0.5rem 0 0.25rem;
 }
 
 .tiptap.ProseMirror h3 {
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: 16px;
+  line-height: 24px;
+  font-weight: 500;
   margin: 0.5rem 0 0.25rem;
 }

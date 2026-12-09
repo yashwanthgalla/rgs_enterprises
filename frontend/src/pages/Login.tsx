@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Lock, Mail, Building2, ArrowRight, ShieldCheck, Eye, EyeOff, KeyRound, CheckCircle2, ArrowLeft, RefreshCw, Copy, Clipboard } from 'lucide-react';
+import { Lock, Mail, ArrowRight, ShieldCheck, Eye, EyeOff, KeyRound, CheckCircle2, ArrowLeft, RefreshCw, Copy, Clipboard } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
@@ -147,46 +147,41 @@ export const Login: React.FC = () => {
   };
 
   return (
-    <div className="min-h-screen w-full flex flex-col justify-center items-center p-4 sm:p-6 bg-[#F5F5F7] dark:bg-[#000000] selection:bg-apple-accent selection:text-white relative overflow-hidden">
+    <div className="min-h-screen w-full flex flex-col justify-center items-center p-4 sm:p-6 bg-bg text-text selection:bg-brand selection:text-brand-contrast relative overflow-hidden">
       {/* Background Brand Watermark */}
       <div className="site-bg-watermark" aria-hidden="true" />
-
-      {/* Background radial glow */}
-      <div className="fixed inset-0 pointer-events-none flex items-center justify-center">
-        <div className="w-[500px] h-[500px] bg-apple-accent/10 rounded-full blur-3xl" />
-      </div>
 
       <div className="relative z-10 w-full max-w-md">
         {/* Brand Header */}
         <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-3xl overflow-hidden shadow-apple-md mb-4 animate-scaleUp border border-black/10 dark:border-white/10 bg-white">
+          <div className="inline-flex items-center justify-center w-20 h-20 rounded-xl overflow-hidden mb-4 border border-border-ink bg-surface-raised shadow-card">
             <img
               src="/2.jpeg"
               alt="RGS Enterprises Logo"
               className="w-full h-full object-cover"
             />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
+          <h1 className="text-[32px] leading-[38px] font-light tracking-[-0.02em] text-text">
             {settings.companyName || 'RGS ENTERPRISES'}
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1 font-medium tracking-wide">
+          <p className="text-[12px] leading-[16px] text-muted mt-1 font-medium tracking-wide">
             RGS ENTERPRISES • Enterprise Hub Operations
           </p>
         </div>
 
-        {/* Card */}
-        <div className="p-8 rounded-3xl glass-card shadow-apple-modal animate-scaleUp">
+        {/* Solid Opaque Form Card */}
+        <div className="p-8 rounded-xl bg-surface-raised opacity-100 border border-border-ink shadow-card animate-scaleUp">
           <div className="mb-6">
-            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-[22px] leading-[28px] font-normal text-text">
               Sign In
             </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">
+            <p className="text-[13px] leading-[18px] text-muted mt-0.5">
               Enter your authorized administrator credentials
             </p>
           </div>
 
           {errorMessage && (
-            <div className="mb-5 p-3.5 rounded-2xl bg-apple-danger/10 border border-apple-danger/20 text-xs font-medium text-apple-danger flex items-start gap-2">
+            <div className="mb-5 p-3.5 rounded-lg bg-status-danger-bg border border-status-danger/25 text-[13px] font-medium text-status-danger flex items-start gap-2">
               <span className="font-bold">•</span>
               <span>{errorMessage}</span>
             </div>
@@ -204,7 +199,7 @@ export const Login: React.FC = () => {
                   className="pl-10"
                   required
                 />
-                <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3 pointer-events-none" />
+                <Mail className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
               </div>
             </FormField>
 
@@ -219,11 +214,12 @@ export const Login: React.FC = () => {
                   className="pl-10 pr-10"
                   required
                 />
-                <Lock className="w-4 h-4 text-gray-400 absolute left-3.5 top-3 pointer-events-none" />
+                <Lock className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3.5 top-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-text transition-colors duration-150"
                 >
                   {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                 </button>
@@ -234,7 +230,7 @@ export const Login: React.FC = () => {
               <button
                 type="button"
                 onClick={handleOpenForgotModal}
-                className="text-xs font-semibold text-apple-accent hover:underline transition-colors focus:outline-none"
+                className="text-[13px] font-medium text-accent hover:underline transition-colors focus:outline-none"
               >
                 Forgot password?
               </button>
@@ -243,24 +239,25 @@ export const Login: React.FC = () => {
             <div className="pt-2">
               <Button
                 type="submit"
+                size="lg"
                 loading={loading}
-                className="w-full h-11 text-sm font-semibold rounded-2xl"
-                icon={<ArrowRight className="w-4 h-4" />}
+                className="w-full"
+                icon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
               >
                 Sign In to Dashboard
               </Button>
             </div>
           </form>
 
-          <div className="mt-6 pt-5 border-t border-black/[0.06] dark:border-white/[0.08] flex items-center justify-center gap-2 text-xs text-gray-400">
-            <ShieldCheck className="w-3.5 h-3.5 text-apple-success" />
+          <div className="mt-6 pt-5 border-t border-border flex items-center justify-center gap-2 text-[12px] text-muted">
+            <ShieldCheck className="w-3.5 h-3.5 text-status-active" aria-hidden="true" />
             <span>End-to-End Encrypted Session</span>
           </div>
         </div>
 
         {/* Footer info */}
-        <p className="text-center text-xs text-gray-400 dark:text-gray-500 mt-6">
-          © {new Date().getFullYear()} RGS Enterprises. All rights reserved.
+        <p className="text-center text-[12px] text-muted mt-6">
+          © 2026 RGS Enterprises. All rights reserved.
         </p>
       </div>
 
@@ -279,7 +276,7 @@ export const Login: React.FC = () => {
       >
         <div className="space-y-4">
           {forgotError && (
-            <div className="p-3.5 rounded-2xl bg-apple-danger/10 border border-apple-danger/20 text-xs font-medium text-apple-danger flex items-start gap-2">
+            <div className="p-3.5 rounded-lg bg-status-danger-bg border border-status-danger/25 text-[13px] font-medium text-status-danger flex items-start gap-2">
               <span className="font-bold">•</span>
               <span>{forgotError}</span>
             </div>
@@ -298,18 +295,18 @@ export const Login: React.FC = () => {
                     autoFocus
                     required
                   />
-                  <Mail className="w-4 h-4 text-gray-400 absolute left-3.5 top-3 pointer-events-none" />
+                  <Mail className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                 </div>
               </FormField>
 
-              <p className="text-[11px] text-gray-500 leading-relaxed">
-                Security note: OTP email is dispatched from <strong>nagayashwanthgalla@outlook.com</strong> directly to the receiver email entered above. The verification code is valid for 10 minutes.
+              <p className="text-[12px] text-muted leading-relaxed">
+                Security note: OTP email is dispatched from <strong className="text-text font-medium">nagayashwanthgalla@outlook.com</strong> directly to the receiver email entered above. The verification code is valid for 10 minutes.
               </p>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <div className="flex justify-end gap-2.5 pt-3 border-t border-border/70">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => setIsForgotModalOpen(false)}
                 >
                   Cancel
@@ -334,7 +331,7 @@ export const Login: React.FC = () => {
                     placeholder="123456"
                     value={otp}
                     onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
-                    className="text-center font-mono tracking-widest text-lg font-bold pr-20"
+                    className="text-center font-mono tracking-widest text-lg font-medium pr-20 tabular-nums"
                     autoFocus
                     required
                   />
@@ -346,7 +343,7 @@ export const Login: React.FC = () => {
                           navigator.clipboard.writeText(otp);
                           toastSuccess('OTP copied to clipboard!');
                         }}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-apple-accent hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+                        className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-accent hover:bg-surface-sunken transition-colors"
                         title="Copy OTP"
                       >
                         <Copy className="w-4 h-4" />
@@ -366,7 +363,7 @@ export const Login: React.FC = () => {
                             // clipboard read permission or empty
                           }
                         }}
-                        className="px-2 py-1 rounded-md text-[11px] font-semibold text-apple-accent hover:bg-apple-accent/10 transition-colors flex items-center gap-1"
+                        className="px-2.5 py-1 rounded-pill text-[11px] font-medium text-accent hover:bg-accent-soft transition-colors flex items-center gap-1"
                         title="Paste OTP from clipboard"
                       >
                         <Clipboard className="w-3.5 h-3.5" />
@@ -390,7 +387,7 @@ export const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3.5 top-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-text"
                   >
                     {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
@@ -410,18 +407,18 @@ export const Login: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3.5 top-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted hover:text-text"
                   >
                     {showConfirmPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
                   </button>
                 </div>
               </FormField>
 
-              <div className="flex items-center justify-between text-xs text-gray-500 pt-1">
+              <div className="flex items-center justify-between text-[12px] text-muted pt-1">
                 <button
                   type="button"
                   onClick={() => setForgotStep(1)}
-                  className="inline-flex items-center gap-1 text-apple-accent hover:underline"
+                  className="inline-flex items-center gap-1 text-accent hover:underline font-medium"
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   Change Email
@@ -430,17 +427,17 @@ export const Login: React.FC = () => {
                   type="button"
                   onClick={handleSendOtp}
                   disabled={forgotLoading}
-                  className="inline-flex items-center gap-1 text-gray-600 dark:text-gray-400 hover:text-apple-accent hover:underline"
+                  className="inline-flex items-center gap-1 text-muted hover:text-accent hover:underline font-medium"
                 >
                   <RefreshCw className="w-3.5 h-3.5" />
                   Resend OTP
                 </button>
               </div>
 
-              <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <div className="flex justify-end gap-2.5 pt-4 border-t border-border/70">
                 <Button
                   type="button"
-                  variant="outline"
+                  variant="secondary"
                   onClick={() => setIsForgotModalOpen(false)}
                 >
                   Cancel

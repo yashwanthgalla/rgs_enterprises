@@ -3,13 +3,11 @@ import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { queryClient, STALE_TIMES } from '../api/queryClient';
 import { queryKeys } from '../api/queryKeys';
 import {
-  FolderLock,
   Search,
   Upload,
   Download,
   Trash2,
   FileText,
-  Building,
   AlertTriangle,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
@@ -121,10 +119,10 @@ export const Documents: React.FC = () => {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-gray-100">
-            Encrypted Document Vault
+          <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
+            Encrypted <span className="font-normal">Documents</span>
           </h1>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+          <p className="text-[14px] leading-[22px] text-muted mt-1">
             Store lease contracts, property tax receipts, NOCs, and municipal approvals
           </p>
         </div>
@@ -139,8 +137,7 @@ export const Documents: React.FC = () => {
             setFile(null);
             setIsModalOpen(true);
           }}
-          icon={<Upload className="w-4 h-4" />}
-          className="rounded-xl shadow-apple-sm"
+          icon={<Upload className="w-4 h-4" aria-hidden="true" />}
         >
           Upload Document
         </Button>
@@ -150,12 +147,14 @@ export const Documents: React.FC = () => {
       <div className="flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
           <Input
+            type="search"
+            pill
             placeholder="Search by title, filename, or hub..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-9"
+            className="pl-11"
           />
-          <Search className="w-4 h-4 text-gray-400 absolute left-3 top-3 pointer-events-none" />
+          <Search className="w-4 h-4 text-muted absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" aria-hidden="true" />
         </div>
 
         <Select
@@ -174,72 +173,73 @@ export const Documents: React.FC = () => {
       </div>
 
       {/* Documents Table */}
-      <Card className="p-5 overflow-hidden">
+      <Card className="overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-[13px] leading-[18px]">
             <thead>
-              <tr className="border-b border-black/[0.06] dark:border-white/[0.08] text-gray-400 uppercase tracking-wider font-semibold">
-                <th className="py-3 px-3">Document Title</th>
-                <th className="py-3 px-3">Type</th>
-                <th className="py-3 px-3">Associated Hub</th>
-                <th className="py-3 px-3">Uploaded Date</th>
-                <th className="py-3 px-3 text-right">Actions</th>
+              <tr className="bg-surface-sunken border-b border-border text-muted uppercase tracking-wider font-semibold text-[12px]">
+                <th className="py-3 px-4">Document Title</th>
+                <th className="py-3 px-4">Type</th>
+                <th className="py-3 px-4">Associated Hub</th>
+                <th className="py-3 px-4">Uploaded Date</th>
+                <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-black/[0.04] dark:divide-white/[0.06]">
+            <tbody className="divide-y divide-border">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-gray-400">
+                  <td colSpan={5} className="py-12 text-center text-muted">
                     Accessing document vault...
                   </td>
                 </tr>
               ) : filteredDocs.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="py-12 text-center text-gray-400">
+                  <td colSpan={5} className="py-12 text-center text-muted">
                     No documents uploaded yet.
                   </td>
                 </tr>
               ) : (
                 filteredDocs.map((doc) => (
-                  <tr key={doc.id} className="hover:bg-black/[0.02] dark:hover:bg-white/[0.02]">
-                    <td className="py-3.5 px-3">
-                      <div className="flex items-center gap-2.5">
-                        <div className="p-2 rounded-lg bg-apple-accent/10 text-apple-accent">
+                  <tr key={doc.id} className="h-[52px] hover:bg-surface-raised transition-colors duration-150">
+                    <td className="py-3.5 px-4">
+                      <div className="flex items-center gap-3">
+                        <div className="w-9 h-9 rounded-pill bg-accent-soft text-accent flex items-center justify-center shrink-0">
                           <FileText className="w-4 h-4" />
                         </div>
                         <div>
-                          <p className="font-bold text-gray-900 dark:text-gray-100">{doc.title}</p>
-                          <p className="text-[11px] text-gray-400">{doc.fileName}</p>
+                          <p className="font-medium text-text">{doc.title}</p>
+                          <p className="text-[11px] text-muted">{doc.fileName}</p>
                         </div>
                       </div>
                     </td>
-                    <td className="py-3.5 px-3">
+                    <td className="py-3.5 px-4">
                       <Badge variant="accent" size="sm">
                         {doc.documentType}
                       </Badge>
                     </td>
-                    <td className="py-3.5 px-3 text-gray-600 dark:text-gray-300">
+                    <td className="py-3.5 px-4 text-text">
                       {doc.godownId
                         ? `[${doc.godownCode || (godowns.find((g) => g.id === doc.godownId)?.code) || `Hub #${doc.godownId}`}] ${doc.godownName || (godowns.find((g) => g.id === doc.godownId)?.erpName) || ''}`
                         : 'Portfolio General'}
                     </td>
-                    <td className="py-3.5 px-3 text-gray-400">
+                    <td className="py-3.5 px-4 text-muted tabular-nums">
                       {doc.uploadedAt ? new Date(doc.uploadedAt).toLocaleDateString() : 'N/A'}
                     </td>
-                    <td className="py-3.5 px-3 text-right space-x-2">
+                    <td className="py-3.5 px-4 text-right space-x-2">
                       <a
                         href={doc.fileUrl}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-black/5 hover:bg-black/10 dark:bg-white/10 dark:hover:bg-white/15 text-apple-accent"
+                        className="inline-flex items-center gap-1.5 px-3.5 h-8 rounded-pill text-[12px] font-medium bg-surface-raised border border-border hover:bg-surface-sunken text-text transition-colors"
                       >
                         <Download className="w-3.5 h-3.5" />
                         <span>Download</span>
                       </a>
                       <button
                         onClick={() => setDocToDelete(doc)}
-                        className="p-1.5 rounded-lg text-gray-400 hover:text-apple-danger hover:bg-apple-danger/10 transition-colors"
+                        className="w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors"
                         title="Delete file"
+                        aria-label="Delete document"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -303,13 +303,13 @@ export const Documents: React.FC = () => {
             <input
               type="file"
               onChange={(e) => setFile(e.target.files ? e.target.files[0] : null)}
-              className="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-apple-accent file:text-white hover:file:bg-apple-accentHover cursor-pointer"
+              className="w-full text-[13px] text-muted file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-[13px] file:font-semibold file:bg-brand file:text-brand-contrast hover:file:bg-brand-hover cursor-pointer"
               required
             />
           </FormField>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
-            <Button type="button" variant="outline" onClick={() => setIsModalOpen(false)}>
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
+            <Button type="button" variant="secondary" onClick={() => setIsModalOpen(false)}>
               Cancel
             </Button>
             <Button type="submit" loading={uploading}>
@@ -328,25 +328,25 @@ export const Documents: React.FC = () => {
         maxWidth="md"
       >
         <div className="space-y-4">
-          <div className="p-4 rounded-2xl bg-apple-danger/5 border border-apple-danger/20 flex items-start gap-3">
-            <div className="p-2 rounded-xl bg-apple-danger/10 text-apple-danger shrink-0 mt-0.5">
-              <AlertTriangle className="w-5 h-5" />
+          <div className="p-4 rounded-lg bg-status-danger-bg border border-status-danger/25 flex items-start gap-3">
+            <div className="p-2 rounded-md bg-surface text-status-danger shrink-0 mt-0.5">
+              <AlertTriangle className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
-              <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+              <p className="text-[14px] font-semibold text-text">
                 Are you sure you want to delete this document?
               </p>
-              <p className="text-xs text-gray-600 dark:text-gray-400 leading-relaxed">
-                You are about to remove <strong>{docToDelete?.title}</strong> ({docToDelete?.documentType})
+              <p className="text-[13px] text-muted leading-relaxed">
+                You are about to remove <strong className="text-text">{docToDelete?.title}</strong> ({docToDelete?.documentType})
                 {docToDelete?.godownName ? ` from ${docToDelete.godownName}` : ''}. This file will be permanently deleted.
               </p>
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+          <div className="flex justify-end gap-2 pt-3 border-t border-border">
             <Button
               type="button"
-              variant="outline"
+              variant="secondary"
               onClick={() => setDocToDelete(null)}
               disabled={isDeleting}
             >
@@ -354,10 +354,10 @@ export const Documents: React.FC = () => {
             </Button>
             <Button
               type="button"
-              variant="danger"
+              variant="destructive"
               onClick={handleConfirmDeleteDoc}
               loading={isDeleting}
-              icon={<Trash2 className="w-4 h-4" />}
+              icon={<Trash2 className="w-4 h-4" aria-hidden="true" />}
             >
               Delete Document
             </Button>

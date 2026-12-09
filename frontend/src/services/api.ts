@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { Godown, RentEntry, Expense, Staff, Asset, AppSettings } from '../types';
+import { Godown, RentEntry, Expense, Staff, Asset, AppSettings, NextInvoiceNumberInfo } from '../types';
 
 // Get base URL from environment or fallback to live local/production backend
 const getBaseUrl = (): string => {
@@ -106,12 +106,18 @@ api.interceptors.response.use(
     const method = response.config.method?.toUpperCase();
     if (method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
       const url = response.config.url || '';
-      if (url.includes('/godowns')) clearApiCache('godown');
+      if (url.includes('/godowns') || url.includes('/hubs')) {
+        clearApiCache('godown');
+        clearApiCache('/hubs');
+      }
       if (url.includes('/finance')) clearApiCache('finance');
       if (url.includes('/rent')) clearApiCache('rent');
       if (url.includes('/expenses')) clearApiCache('expense');
       if (url.includes('/employees') || url.includes('/staff')) clearApiCache('employee');
+      if (url.includes('/salary-payments')) clearApiCache('salary');
       if (url.includes('/assets')) clearApiCache('asset');
+      if (url.includes('/documents')) clearApiCache('documents');
+      if (url.includes('/settings')) clearApiCache('/settings');
       if (url.includes('/reports')) clearApiCache('report');
       if (url.includes('/dashboard')) clearApiCache('dashboard');
       // Cross-cutting mutations clear financial stats and reports
@@ -168,7 +174,7 @@ export const normalizeGodown = (g: any): Godown => {
     city: g.city || '',
     state: g.state || '',
     ownerName: g.ownerName || g.owner_name || g.leaseContactName || '',
-    capacitySqFt: g.capacitySqFt ?? Number(g.sizeSqft) ?? 0,
+    capacitySqFt: Number(g.capacitySqFt ?? g.sizeSqft ?? 0) || 0,
     occupiedSqFt: g.occupiedSqFt ?? (g.currentTenant ? (g.sizeSqft || g.capacitySqFt || 0) : 0),
     monthlyRent: Number(g.monthlyRent || 0),
   };
@@ -326,9 +332,11 @@ export const godownApi = {
       googleLocation: data.googleLocation || null,
       operationsPocName: data.operationsPocName || null,
       operationsPocMobile: data.operationsPocMobile || null,
-      broadbandDetails: data.broadbandDetails || [],
+      ...(data.broadbandDetails !== undefined ? { broadbandDetails: data.broadbandDetails } : {}),
       cctvUsername: data.cctvUsername || null,
-      cctvPassword: data.cctvPassword || null,
+      ...(data.cctvPassword !== undefined && data.cctvPassword !== '••••••••••••'
+        ? { cctvPassword: data.cctvPassword || null }
+        : {}),
       cctvAccessUrl: data.cctvAccessUrl || null,
       hasLabourLicence: Boolean(data.hasLabourLicence),
       labourLicenceStartDate: data.hasLabourLicence ? data.labourLicenceStartDate : null,
@@ -336,8 +344,10 @@ export const godownApi = {
       hasTradeLicence: Boolean(data.hasTradeLicence),
       tradeLicenceStartDate: data.hasTradeLicence ? data.tradeLicenceStartDate : null,
       tradeLicenceExpiryDate: data.hasTradeLicence ? data.tradeLicenceExpiryDate : null,
-      electricityProvider: data.electricityProvider || null,
-      electricityServiceNumber: data.electricityServiceNumber || null,
+      ...(data.electricityProvider !== undefined ? { electricityProvider: data.electricityProvider || null } : {}),
+      ...(data.electricityServiceNumber !== undefined
+        ? { electricityServiceNumber: data.electricityServiceNumber || null }
+        : {}),
       leaseContactName: data.leaseContactName || data.ownerName || null,
       leaseContactMobile: data.leaseContactMobile || null,
       ownerName: data.ownerName || data.leaseContactName || null,
@@ -380,9 +390,11 @@ export const godownApi = {
       googleLocation: data.googleLocation || null,
       operationsPocName: data.operationsPocName || null,
       operationsPocMobile: data.operationsPocMobile || null,
-      broadbandDetails: data.broadbandDetails || [],
+      ...(data.broadbandDetails !== undefined ? { broadbandDetails: data.broadbandDetails } : {}),
       cctvUsername: data.cctvUsername || null,
-      cctvPassword: data.cctvPassword || null,
+      ...(data.cctvPassword !== undefined && data.cctvPassword !== '••••••••••••'
+        ? { cctvPassword: data.cctvPassword || null }
+        : {}),
       cctvAccessUrl: data.cctvAccessUrl || null,
       hasLabourLicence: Boolean(data.hasLabourLicence),
       labourLicenceStartDate: data.hasLabourLicence ? data.labourLicenceStartDate : null,
@@ -390,8 +402,10 @@ export const godownApi = {
       hasTradeLicence: Boolean(data.hasTradeLicence),
       tradeLicenceStartDate: data.hasTradeLicence ? data.tradeLicenceStartDate : null,
       tradeLicenceExpiryDate: data.hasTradeLicence ? data.tradeLicenceExpiryDate : null,
-      electricityProvider: data.electricityProvider || null,
-      electricityServiceNumber: data.electricityServiceNumber || null,
+      ...(data.electricityProvider !== undefined ? { electricityProvider: data.electricityProvider || null } : {}),
+      ...(data.electricityServiceNumber !== undefined
+        ? { electricityServiceNumber: data.electricityServiceNumber || null }
+        : {}),
       leaseContactName: data.leaseContactName || data.ownerName || null,
       leaseContactMobile: data.leaseContactMobile || null,
       ownerName: data.ownerName || data.leaseContactName || null,
@@ -445,6 +459,17 @@ export const financeApi = {
     api.put(`/finance/rent/${id}`, data).then(unwrap),
   deleteRent: (id: number | string) =>
     api.delete(`/finance/rent/${id}`).then(unwrap),
+
+  getTaxInvoices: (params?: { state?: string; billingMonth?: string; hubId?: number | string }, skipCache = false) =>
+    cachedGet('/finance/tax-invoices', { params, skipCache }, 10000),
+  getNextInvoiceNumber: (state: string): Promise<NextInvoiceNumberInfo> =>
+    api.get('/finance/tax-invoices/next-number', { params: { state } }).then((res) => unwrap(res) as NextInvoiceNumberInfo),
+  createTaxInvoice: (data: any) =>
+    api.post('/finance/tax-invoices', data).then(unwrap),
+  updateTaxInvoice: (id: number | string, data: any) =>
+    api.put(`/finance/tax-invoices/${id}`, data).then(unwrap),
+  deleteTaxInvoice: (id: number | string) =>
+    api.delete(`/finance/tax-invoices/${id}`).then(unwrap),
 };
 
 export const rentApi = {
@@ -513,7 +538,7 @@ export const expenseApi = {
       paymentDate: data?.paymentDate || new Date().toISOString().slice(0, 10),
       paymentMethod: data?.paymentMethod || 'BANK_TRANSFER',
       transactionRef: data?.transactionRef || null,
-      notes: data?.notes || data?.paidBy ? `Paid by ${data.paidBy}` : null,
+      notes: data?.notes || (data?.paidBy ? `Paid by ${data.paidBy}` : null),
     };
     return api.post(`/expenses/${id}/pay`, payload).then(unwrap).then(normalizeExpense);
   },

@@ -130,13 +130,27 @@ export const App: React.FC = () => {
                     <Route
                       path="mailing"
                       element={
-                        <RoleGuard allowedRoles={['ADMIN']}>
+                        <RoleGuard allowedRoles={['ADMIN']} executiveOnly>
                           <Mailing />
                         </RoleGuard>
                       }
                     />
-                    <Route path="invoice" element={<Invoice />} />
-                    <Route path="invoices" element={<Navigate to="/invoice" replace />} />
+                    <Route
+                      path="invoice"
+                      element={
+                        <RoleGuard allowedRoles={['ADMIN']} executiveOnly>
+                          <Invoice />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="invoices"
+                      element={
+                        <RoleGuard allowedRoles={['ADMIN']} executiveOnly>
+                          <Navigate to="/invoice" replace />
+                        </RoleGuard>
+                      }
+                    />
                   </Route>
 
                   {/* Catch-all */}

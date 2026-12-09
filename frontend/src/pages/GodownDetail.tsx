@@ -657,7 +657,14 @@ export const GodownDetail: React.FC = () => {
                       {a.status}
                     </Badge>
                   </div>
-                  <p className="text-muted mt-1.5">Category: {a.category}</p>
+                  <p className="text-muted mt-1.5">
+                    Category:{' '}
+                    {a.category === 'ELECTRICAL' || a.category === 'LIGHTING'
+                      ? 'Electrical Equipment'
+                      : a.category === 'IT_HARDWARE'
+                        ? 'IT (Computer, Printer, Scanner, CCM)'
+                        : a.category}
+                  </p>
                   {a.serialNumber && <p className="text-muted font-mono text-[12px] mt-0.5">S/N: {a.serialNumber}</p>}
                 </Card>
               ))

@@ -1,5 +1,5 @@
 import React, { useState, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useEditor, EditorContent } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
@@ -39,6 +39,7 @@ import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Input } from '../components/ui/Input';
 import { useAuth } from '../context/AuthContext';
+import { isExecutiveMember } from '../utils/accessControl';
 import { useToast } from '../context/ToastContext';
 import { mailingApi } from '../services/api';
 
@@ -81,18 +82,8 @@ const SMART_TEMPLATES = [
 export const Mailing: React.FC = () => {
   const { user } = useAuth();
   const { success, error } = useToast();
-  const navigate = useNavigate();
 
-  // User authorization check
-  const userEmail = (user?.email || '').toLowerCase().trim();
-  const userName = (user?.username || '').toLowerCase().trim();
-  const userFullName = (user?.fullName || '').toLowerCase().trim();
-
-  const isSaiBabu =
-    userEmail === 'rgsenterprise2026@gmail.com' ||
-    userName === 'saibabu' ||
-    userName === 'sai babu p' ||
-    userFullName.includes('sai babu');
+  const isAuthorizedExecutive = isExecutiveMember(user);
 
   // Form states
   const [to, setTo] = useState('');
@@ -385,34 +376,9 @@ export const Mailing: React.FC = () => {
     }
   };
 
-  // Locked View for non-authorized users
-  if (!isSaiBabu) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center p-4 animate-fadeIn">
-        <Card className="max-w-sm w-full p-8 text-center">
-          <div className="w-14 h-14 mx-auto mb-4 rounded-pill bg-status-maint-bg text-status-maint flex items-center justify-center">
-            <Lock className="w-7 h-7" />
-          </div>
-
-          <h2 className="text-[22px] leading-[28px] font-normal text-text tracking-[-0.015em] mb-2">
-            Available soon
-          </h2>
-
-          <p className="text-[13px] text-muted leading-relaxed mb-6">
-            This section is currently locked.
-          </p>
-
-          <Button
-            variant="primary"
-            onClick={() => navigate('/')}
-            className="w-full"
-            icon={<ArrowLeft className="w-4 h-4" />}
-          >
-            Return to Dashboard
-          </Button>
-        </Card>
-      </div>
-    );
+  // Redirect unauthorized users seamlessly so Mailing stays hidden
+  if (!isAuthorizedExecutive) {
+    return <Navigate to="/" replace />;
   }
 
   // Calculate total attachment size
@@ -455,12 +421,11 @@ export const Mailing: React.FC = () => {
               Executive <span className="font-normal">Mailing</span>
             </h1>
             <span className="inline-flex items-center gap-1.5 h-7 px-3 rounded-pill text-[12px] font-medium bg-dock text-dock-text">
-              <span className="w-2 h-2 rounded-full bg-status-active animate-pulse" />
               Service Active
             </span>
           </div>
           <p className="text-[14px] text-muted">
-            Official communications for <strong className="font-medium text-text">Sai Babu P</strong>. Direct dispatch with file, photo &amp; folder attachments.
+            Official communications for <strong className="font-medium text-text">{user?.fullName || user?.username || 'Executive'}</strong>. Direct dispatch with file, photo &amp; folder attachments.
           </p>
         </div>
 

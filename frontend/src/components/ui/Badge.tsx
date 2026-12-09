@@ -29,7 +29,7 @@ export const Badge: React.FC<BadgeProps> = ({
   children,
   variant = 'neutral',
   size = 'md',
-  dot = false,
+  dot: _dot = false,
   icon,
   className,
 }) => {
@@ -50,29 +50,10 @@ export const Badge: React.FC<BadgeProps> = ({
     yellow: 'bg-badge text-badge-contrast border-transparent',
   };
 
-  const dotColors: Partial<Record<NonNullable<BadgeProps['variant']>, string>> = {
-    active: 'bg-status-active',
-    success: 'bg-status-active',
-    online: 'bg-status-active',
-    maint: 'bg-status-maint',
-    warning: 'bg-status-maint',
-    pending: 'bg-status-pending',
-    closed: 'bg-status-closed',
-    offline: 'bg-status-closed',
-    danger: 'bg-status-danger',
-    accent: 'bg-accent',
-    brand: 'bg-brand-contrast',
-    dock: 'bg-status-active',
-    neutral: 'bg-muted',
-    yellow: 'bg-badge-contrast',
-  };
-
   const sizes: Record<NonNullable<BadgeProps['size']>, string> = {
     sm: 'h-7 px-3 text-[12px] leading-[16px] gap-1.5',
     md: 'h-7 px-3 text-[12px] leading-[16px] gap-1.5',
   };
-
-  const showDot = dot || variant === 'online' || variant === 'offline' || variant === 'dock';
 
   return (
     <span
@@ -85,14 +66,8 @@ export const Badge: React.FC<BadgeProps> = ({
         )
       )}
     >
-      {showDot && (
-        <span
-          aria-hidden="true"
-          className={clsx('w-2 h-2 rounded-full shrink-0', dotColors[variant] || 'bg-current')}
-        />
-      )}
       {icon && <span className="shrink-0 inline-flex items-center">{icon}</span>}
-      <span>{children}</span>
+      <span className="inline-flex items-center gap-1.5">{children}</span>
     </span>
   );
 };

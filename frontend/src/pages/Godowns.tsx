@@ -19,8 +19,6 @@ import {
   ShieldCheck,
   Building,
   Clock,
-  Eye,
-  EyeOff,
   AlertCircle,
   CreditCard,
   FileText,
@@ -210,7 +208,6 @@ export const Godowns: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingGodown, setEditingGodown] = useState<Godown | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
   const [isCustomGoogleLocation, setIsCustomGoogleLocation] = useState(false);
 
   // Add / Edit Form State matching all 10 sections
@@ -238,27 +235,22 @@ export const Godowns: React.FC = () => {
     operationsPocName: '', // Required
     operationsPocMobile: '', // 10 digits
 
-    // 4. CCTV Details
-    cctvUsername: '',
-    cctvPassword: '',
-    cctvAccessUrl: '',
-
-    // 5. Labour Licence
+    // 4. Labour Licence
     hasLabourLicence: false,
     labourLicenceStartDate: '',
     labourLicenceExpiryDate: '',
 
-    // 6. Trade Licence
+    // 5. Trade Licence
     hasTradeLicence: false,
     tradeLicenceStartDate: '',
     tradeLicenceExpiryDate: '',
 
-    // 7. Financial Information (non-negative, 2 decimals)
+    // 6. Financial Information (non-negative, 2 decimals)
     totalSetupCost: '',
     securityAdvance: '', // Refundable Advance Amount
     monthlyRent: '',
 
-    // 8. Lease Contact and Owner Information
+    // 7. Lease Contact and Owner Information
     ownerName: '',
     leaseContactName: '',
     leaseContactMobile: '',
@@ -289,7 +281,6 @@ export const Godowns: React.FC = () => {
 
   const openCreateModal = () => {
     setEditingGodown(null);
-    setShowPassword(false);
     setIsCustomGoogleLocation(false);
     const initialCode = computeNextHubCode('Telangana', godowns);
     setFormData({
@@ -310,9 +301,6 @@ export const Godowns: React.FC = () => {
       leaseDurationMonths: 0,
       operationsPocName: '',
       operationsPocMobile: '',
-      cctvUsername: '',
-      cctvPassword: '',
-      cctvAccessUrl: '',
       hasLabourLicence: false,
       labourLicenceStartDate: '',
       labourLicenceExpiryDate: '',
@@ -343,7 +331,6 @@ export const Godowns: React.FC = () => {
   const openEditModal = (g: Godown, e: React.MouseEvent) => {
     e.stopPropagation();
     setEditingGodown(g);
-    setShowPassword(false);
     const existingLoc = g.address || g.locationAddress || g.location || '';
     const autoGen = generateGoogleMapsUrl(existingLoc);
     setIsCustomGoogleLocation(Boolean(g.googleLocation && g.googleLocation !== autoGen));
@@ -366,9 +353,6 @@ export const Godowns: React.FC = () => {
       leaseDurationMonths: duration,
       operationsPocName: g.operationsPocName || g.opsPocName || '',
       operationsPocMobile: g.operationsPocMobile || g.opsPocMobile || '',
-      cctvUsername: g.cctvUsername || '',
-      cctvPassword: g.cctvPassword || '',
-      cctvAccessUrl: g.cctvAccessUrl || '',
       hasLabourLicence: Boolean(g.hasLabourLicence),
       labourLicenceStartDate: g.labourLicenceStartDate || '',
       labourLicenceExpiryDate: g.labourLicenceExpiryDate || '',
@@ -607,14 +591,7 @@ export const Godowns: React.FC = () => {
         operationsPocName: formData.operationsPocName.trim() || null,
         operationsPocMobile: formData.operationsPocMobile.trim() || null,
 
-        // 4. CCTV Details (preserve existing password when masked placeholder is unchanged)
-        cctvUsername: formData.cctvUsername.trim() || null,
-        ...(formData.cctvPassword.trim() !== '••••••••••••'
-          ? { cctvPassword: formData.cctvPassword.trim() || null }
-          : {}),
-        cctvAccessUrl: formData.cctvAccessUrl.trim() || null,
-
-        // 5. Labour Licence
+        // 4. Labour Licence
         hasLabourLicence: formData.hasLabourLicence,
         labourLicenceStartDate: formData.hasLabourLicence ? (formData.labourLicenceStartDate || null) : null,
         labourLicenceExpiryDate: formData.hasLabourLicence ? (formData.labourLicenceExpiryDate || null) : null,
@@ -1295,67 +1272,16 @@ export const Godowns: React.FC = () => {
             </div>
           </div>
 
-          {/* SECTION 4: CCTV DETAILS */}
-          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
-            <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
-              <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
-                4
-              </div>
-              <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
-                <Video className="w-4 h-4 text-accent" />
-                <span>4. CCTV Details</span>
-              </h4>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <FormField label="CCTV Username">
-                <Input
-                  placeholder="e.g. admin"
-                  value={formData.cctvUsername}
-                  onChange={(e) => setFormData({ ...formData, cctvUsername: e.target.value })}
-                />
-              </FormField>
-
-              <FormField label="CCTV Password (Encrypted)">
-                <div className="relative">
-                  <Input
-                    type={showPassword ? 'text' : 'password'}
-                    placeholder="••••••••"
-                    value={formData.cctvPassword}
-                    onChange={(e) => setFormData({ ...formData, cctvPassword: e.target.value })}
-                    className="pr-11"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
-                    title={showPassword ? 'Hide password' : 'Show password'}
-                  >
-                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                  </button>
-                </div>
-              </FormField>
-
-              <FormField label="CCTV Access URL / IP">
-                <Input
-                  placeholder="e.g. http://192.168.1.100:8000"
-                  value={formData.cctvAccessUrl}
-                  onChange={(e) => setFormData({ ...formData, cctvAccessUrl: e.target.value })}
-                />
-              </FormField>
-            </div>
-          </div>
-
-          {/* SECTION 5: LABOUR LICENCE */}
-          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+          {/* SECTION 4: LABOUR LICENCE */}
+          <div className="p-5 rounded-lg bg-surface border border-border-ink/80 space-y-3.5">
             <div className="flex items-center justify-between pb-2.5 border-b border-border/70">
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
-                  5
+                  4
                 </div>
                 <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-accent" />
-                  <span>5. Labour Licence</span>
+                  <span>4. Labour Licence</span>
                 </h4>
               </div>
 
@@ -1411,16 +1337,16 @@ export const Godowns: React.FC = () => {
             )}
           </div>
 
-          {/* SECTION 6: TRADE LICENCE */}
-          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+          {/* SECTION 5: TRADE LICENCE */}
+          <div className="p-5 rounded-lg bg-surface border border-border-ink/80 space-y-3.5">
             <div className="flex items-center justify-between pb-2.5 border-b border-border/70">
               <div className="flex items-center gap-2.5">
                 <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
-                  6
+                  5
                 </div>
                 <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                   <FileCheck className="w-4 h-4 text-accent" />
-                  <span>6. Trade Licence</span>
+                  <span>5. Trade Licence</span>
                 </h4>
               </div>
 
@@ -1476,15 +1402,15 @@ export const Godowns: React.FC = () => {
             )}
           </div>
 
-          {/* SECTION 7: FINANCIAL INFORMATION */}
-          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+          {/* SECTION 6: FINANCIAL INFORMATION */}
+          <div className="p-5 rounded-lg bg-surface border border-border-ink/80 space-y-3.5">
             <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
               <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
-                7
+                6
               </div>
               <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                 <IndianRupee className="w-4 h-4 text-accent" />
-                <span>7. Financial Information (Numeric, Non-negative, 2 Decimals)</span>
+                <span>6. Financial Information (Numeric, Non-negative, 2 Decimals)</span>
               </h4>
             </div>
 
@@ -1524,15 +1450,15 @@ export const Godowns: React.FC = () => {
             </div>
           </div>
 
-          {/* SECTION 8: LEASE CONTACT AND OWNER INFORMATION */}
-          <div className="p-5 rounded-lg bg-surface border border-border space-y-3.5">
+          {/* SECTION 7: LEASE CONTACT AND OWNER INFORMATION */}
+          <div className="p-5 rounded-lg bg-surface border border-border-ink/80 space-y-3.5">
             <div className="flex items-center gap-2.5 pb-2.5 border-b border-border/70">
               <div className="w-7 h-7 rounded-pill bg-accent-soft text-accent flex items-center justify-center font-medium text-xs">
-                8
+                7
               </div>
               <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                 <Building className="w-4 h-4 text-accent" />
-                <span>8. Lease Contact and Owner Information</span>
+                <span>7. Lease Contact and Owner Information</span>
               </h4>
             </div>
 

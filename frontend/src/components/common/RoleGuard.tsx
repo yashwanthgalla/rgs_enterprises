@@ -1,16 +1,22 @@
 import React from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { isExecutiveMember } from '../../utils/accessControl';
 import { ShieldX } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 
 interface RoleGuardProps {
   allowedRoles: ('ADMIN' | 'MANAGER' | 'VIEWER')[];
+  executiveOnly?: boolean;
   children: React.ReactNode;
 }
 
-export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, children }) => {
+export const RoleGuard: React.FC<RoleGuardProps> = ({
+  allowedRoles,
+  executiveOnly = false,
+  children,
+}) => {
   const { user, isAuthenticated, isLoading } = useAuth();
   const navigate = useNavigate();
 
@@ -20,6 +26,10 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({ allowedRoles, children }) 
 
   if (!isAuthenticated || !user) {
     return <Navigate to="/login" replace />;
+  }
+
+  if (executiveOnly && !isExecutiveMember(user)) {
+    return <Navigate to="/" replace />;
   }
 
   const userRole = (user.role || 'ADMIN').toUpperCase() as 'ADMIN' | 'MANAGER' | 'VIEWER';

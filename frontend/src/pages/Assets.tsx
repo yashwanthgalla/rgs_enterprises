@@ -130,7 +130,10 @@ export const Assets: React.FC = () => {
       (a.godownCode && a.godownCode.toLowerCase().includes(q)) ||
       (hub?.code && hub.code.toLowerCase().includes(q)) ||
       (a.godownName && a.godownName.toLowerCase().includes(q));
-    const matchesCategory = categoryFilter === 'ALL' || a.category === categoryFilter;
+    const matchesCategory =
+      categoryFilter === 'ALL' ||
+      a.category === categoryFilter ||
+      (categoryFilter === 'ELECTRICAL' && a.category === 'LIGHTING');
     return matchesSearch && matchesCategory;
   });
 
@@ -192,8 +195,9 @@ export const Assets: React.FC = () => {
           <option value="FIRE_SAFETY">Fire Safety</option>
           <option value="GENERATOR">Generator / UPS</option>
           <option value="FORKLIFT">Forklifts / Ramps</option>
-          <option value="LIGHTING">High-bay Lighting</option>
-          <option value="HVAC">Ventilation & HVAC</option>
+          <option value="ELECTRICAL">Electrical Equipment</option>
+          <option value="IT_HARDWARE">IT (Computer, Printer, Scanner, CCM)</option>
+          <option value="HVAC">Ventilation &amp; HVAC</option>
           <option value="OTHER">Other Equipment</option>
         </Select>
       </div>
@@ -215,7 +219,13 @@ export const Assets: React.FC = () => {
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="font-display font-bold text-[16px] leading-[24px] text-text">{asset.name}</h3>
-                    <p className="text-[12px] text-brand font-semibold mt-0.5">{asset.category}</p>
+                    <p className="text-[12px] text-brand font-semibold mt-0.5">
+                      {asset.category === 'ELECTRICAL' || asset.category === 'LIGHTING'
+                        ? 'Electrical Equipment'
+                        : asset.category === 'IT_HARDWARE'
+                          ? 'IT (Computer, Printer, Scanner, CCM)'
+                          : asset.category}
+                    </p>
                   </div>
                   <Badge
                     variant={asset.status === 'OPERATIONAL' ? 'active' : asset.status === 'NEEDS_REPAIR' ? 'maint' : 'danger'}
@@ -261,15 +271,15 @@ export const Assets: React.FC = () => {
                   </span>
                 </div>
 
-                <button
+                <Button
                   type="button"
+                  variant="destructive"
+                  size="sm"
                   onClick={() => setAssetToDelete(asset)}
-                  className="p-2 rounded-md text-muted hover:text-status-danger hover:bg-status-danger-bg transition-colors duration-120"
-                  title="Delete asset"
-                  aria-label="Delete asset"
+                  icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
                 >
-                  <Trash2 className="w-4 h-4" />
-                </button>
+                  Delete
+                </Button>
               </div>
             </Card>
           ))}
@@ -318,7 +328,8 @@ export const Assets: React.FC = () => {
                 <option value="FIRE_SAFETY">Fire Safety</option>
                 <option value="GENERATOR">Generator / UPS</option>
                 <option value="FORKLIFT">Forklift / Ramp</option>
-                <option value="LIGHTING">High-bay Lighting</option>
+                <option value="ELECTRICAL">Electrical Equipment</option>
+                <option value="IT_HARDWARE">IT (Computer, Printer, Scanner, CCM)</option>
                 <option value="HVAC">HVAC / Ventilation</option>
                 <option value="OTHER">Other</option>
               </Select>

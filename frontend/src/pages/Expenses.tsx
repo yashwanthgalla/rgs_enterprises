@@ -17,18 +17,34 @@ import {
   X,
   Search,
   Filter,
-  CheckCircle2,
-  Clock,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { FormField, Input, Select } from '../components/ui/Input';
+import { ConfirmDialog } from '../components/ui/Dialog';
 import { DatePickerField } from '../components/ui/DatePickerField';
 import { useToast } from '../context/ToastContext';
 import { godownApi } from '../services/api';
 import { Godown, BroadbandConnection } from '../types';
 import { clsx } from 'clsx';
+
+export const NETWORK_PROVIDER_OPTIONS = [
+  'Airtel Xstream Fiber',
+  'JioFiber',
+  'Jio AirFiber',
+  'ACT Fibernet',
+  'BSNL Bharat Fiber',
+  'Hathway Broadband',
+  'Tata Play Fiber',
+  'YOU Broadband',
+  'Excitel Broadband',
+  'RailWire',
+  'Tikona Infinet',
+  'Sify Broadband',
+  'Spectra',
+  'MTNL',
+] as const;
 
 export const Expenses: React.FC = () => {
   const location = useLocation();
@@ -58,6 +74,10 @@ export const Expenses: React.FC = () => {
   const [isWifiEditing, setIsWifiEditing] = useState(false);
   const [broadbandList, setBroadbandList] = useState<BroadbandConnection[]>([]);
   const [savingWifi, setSavingWifi] = useState(false);
+  const [confirmDeleteElectricity, setConfirmDeleteElectricity] = useState(false);
+  const [deletingElectricity, setDeletingElectricity] = useState(false);
+  const [wifiDeleteIndex, setWifiDeleteIndex] = useState<number | null>(null);
+  const [deletingWifiLine, setDeletingWifiLine] = useState(false);
 
   // Selected Hub for editing / viewing active details
   const [selectedHubId, setSelectedHubId] = useState<string>('');
@@ -227,6 +247,45 @@ export const Expenses: React.FC = () => {
     setBroadbandList((prev) => prev.filter((_, idx) => idx !== index));
   };
 
+  const handleDeleteElectricityCard = async () => {
+    if (!selectedGodown) return;
+    setDeletingElectricity(true);
+    try {
+      await godownApi.patch(selectedGodown.id, {
+        electricityProvider: null,
+        electricityServiceNumber: null,
+      });
+      setElectricityProvider('');
+      setElectricityServiceNumber('');
+      queryClient.invalidateQueries({ queryKey: queryKeys.hubs.all });
+      success('Electricity details removed from this hub.');
+      setConfirmDeleteElectricity(false);
+      setIsElectricityEditing(true);
+    } catch (err: any) {
+      error('Failed to delete electricity details: ' + (err.message || 'Error'));
+    } finally {
+      setDeletingElectricity(false);
+    }
+  };
+
+  const handleConfirmDeleteWifiCard = async () => {
+    if (!selectedGodown || wifiDeleteIndex === null) return;
+    setDeletingWifiLine(true);
+    try {
+      const updated = broadbandList.filter((_, idx) => idx !== wifiDeleteIndex);
+      await godownApi.patch(selectedGodown.id, { broadbandDetails: updated });
+      setBroadbandList(updated);
+      queryClient.invalidateQueries({ queryKey: queryKeys.hubs.all });
+      success('Broadband connection removed.');
+      setWifiDeleteIndex(null);
+      if (updated.length === 0) setIsWifiEditing(true);
+    } catch (err: any) {
+      error('Failed to remove broadband connection: ' + (err.message || 'Error'));
+    } finally {
+      setDeletingWifiLine(false);
+    }
+  };
+
   const handleUpdateBroadbandLine = (
     index: number,
     field: keyof BroadbandConnection,
@@ -327,17 +386,6 @@ export const Expenses: React.FC = () => {
                   </p>
                 </div>
               </div>
-
-              <div className="flex items-center gap-2 shrink-0">
-                <Badge dot variant="active">
-                  <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{configuredElecCount} Configured</span>
-                </Badge>
-                <Badge dot variant="maint">
-                  <Clock className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>{pendingElecCount} Pending</span>
-                </Badge>
-              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
@@ -410,7 +458,7 @@ export const Expenses: React.FC = () => {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
                       <Button
                         size="sm"
                         variant="secondary"
@@ -427,6 +475,15 @@ export const Expenses: React.FC = () => {
                         icon={<Pencil className="w-3.5 h-3.5" />}
                       >
                         Edit Details
+                      </Button>
+
+                      <Button
+                        size="sm"
+                        variant="destructive"
+                        onClick={() => setConfirmDeleteElectricity(true)}
+                        icon={<Trash2 className="w-3.5 h-3.5" />}
+                      >
+                        Delete
                       </Button>
                     </div>
                   </div>
@@ -663,12 +720,23 @@ export const Expenses: React.FC = () => {
                         variant="nested"
                         className="p-4 space-y-2.5 text-[13px]"
                       >
-                        <div className="flex items-center justify-between border-b border-border/60 pb-2.5">
-                          <span className="font-medium text-text flex items-center gap-1.5">
-                            <Radio className="w-3.5 h-3.5 text-status-pending" />
-                            {bb.networkProvider || `Connection #${idx + 1}`}
+                        <div className="flex items-center justify-between border-b border-border/60 pb-2.5 gap-2">
+                          <span className="font-medium text-text flex items-center gap-1.5 min-w-0 truncate">
+                            <Radio className="w-3.5 h-3.5 text-status-pending shrink-0" />
+                            <span className="truncate">{bb.networkProvider || `Connection #${idx + 1}`}</span>
                           </span>
-                          <Badge variant="dock" size="sm">Line #{idx + 1}</Badge>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <Badge variant="dock" size="sm">Line #{idx + 1}</Badge>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => setWifiDeleteIndex(idx)}
+                              icon={<Trash2 className="w-3.5 h-3.5" />}
+                            >
+                              Delete
+                            </Button>
+                          </div>
                         </div>
 
                         <div className="space-y-1.5 pt-1 text-[12px]">
@@ -794,11 +862,49 @@ export const Expenses: React.FC = () => {
 
                             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
                               <FormField label="Network Provider">
-                                <Input
-                                  placeholder="e.g. ACT Fibernet, Airtel, Jio"
-                                  value={bb.networkProvider}
-                                  onChange={(e) => handleUpdateBroadbandLine(idx, 'networkProvider', e.target.value)}
-                                />
+                                <div className="space-y-2">
+                                  <Select
+                                    value={
+                                      NETWORK_PROVIDER_OPTIONS.includes(bb.networkProvider as any)
+                                        ? bb.networkProvider
+                                        : bb.networkProvider
+                                          ? 'CUSTOM'
+                                          : ''
+                                    }
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      if (val === 'CUSTOM') {
+                                        handleUpdateBroadbandLine(
+                                          idx,
+                                          'networkProvider',
+                                          NETWORK_PROVIDER_OPTIONS.includes(bb.networkProvider as any)
+                                            ? ''
+                                            : bb.networkProvider || 'Custom ISP'
+                                        );
+                                      } else {
+                                        handleUpdateBroadbandLine(idx, 'networkProvider', val);
+                                      }
+                                    }}
+                                  >
+                                    <option value="">-- Select Network Provider --</option>
+                                    {NETWORK_PROVIDER_OPTIONS.map((provider) => (
+                                      <option key={provider} value={provider}>
+                                        {provider}
+                                      </option>
+                                    ))}
+                                    <option value="CUSTOM">Other / Custom ISP</option>
+                                  </Select>
+                                  {bb.networkProvider !== '' &&
+                                    !NETWORK_PROVIDER_OPTIONS.includes(bb.networkProvider as any) && (
+                                      <Input
+                                        placeholder="Enter custom network provider"
+                                        value={bb.networkProvider}
+                                        onChange={(e) =>
+                                          handleUpdateBroadbandLine(idx, 'networkProvider', e.target.value)
+                                        }
+                                      />
+                                    )}
+                                </div>
                               </FormField>
 
                               <FormField label="Account Number / Consumer ID">
@@ -877,6 +983,32 @@ export const Expenses: React.FC = () => {
           )}
         </div>
       )}
+      {/* Delete Confirmations for Electricity & WiFi Cards */}
+      <ConfirmDialog
+        isOpen={confirmDeleteElectricity}
+        onClose={() => !deletingElectricity && setConfirmDeleteElectricity(false)}
+        title="Delete Electricity Connection?"
+        description={`Clear saved electricity provider and USC number for ${selectedGodown?.erpName || selectedGodown?.name || 'this hub'}?`}
+        variant="destructive"
+        confirmLabel="Delete Connection"
+        loading={deletingElectricity}
+        onConfirm={handleDeleteElectricityCard}
+      />
+
+      <ConfirmDialog
+        isOpen={wifiDeleteIndex !== null}
+        onClose={() => !deletingWifiLine && setWifiDeleteIndex(null)}
+        title="Delete Broadband Connection?"
+        description={
+          wifiDeleteIndex !== null && broadbandList[wifiDeleteIndex]
+            ? `Remove ${broadbandList[wifiDeleteIndex].networkProvider || `Line #${wifiDeleteIndex + 1}`} from ${selectedGodown?.erpName || selectedGodown?.name || 'this hub'}?`
+            : ''
+        }
+        variant="destructive"
+        confirmLabel="Delete Connection"
+        loading={deletingWifiLine}
+        onConfirm={handleConfirmDeleteWifiCard}
+      />
     </div>
   );
 };

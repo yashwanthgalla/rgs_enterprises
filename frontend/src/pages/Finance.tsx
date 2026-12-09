@@ -155,17 +155,42 @@ export const Finance: React.FC = () => {
     return Number((rent + setup + elec + wifi + manpower + house + wm + others).toFixed(2));
   };
 
+  // Compute monthly amortized Setup Cost from Hub (totalSetupCost / leaseDurationMonths)
+  const getHubTenureMonths = (hub?: Godown): number => {
+    if (!hub) return 0;
+    if (hub.leaseDurationMonths && hub.leaseDurationMonths > 0) return hub.leaseDurationMonths;
+    if (hub.leaseStartDate && hub.leaseEndDate) {
+      const start = new Date(hub.leaseStartDate);
+      const end = new Date(hub.leaseEndDate);
+      if (!isNaN(start.getTime()) && !isNaN(end.getTime()) && end > start) {
+        const months = (end.getFullYear() - start.getFullYear()) * 12 + (end.getMonth() - start.getMonth());
+        return Math.max(0, months);
+      }
+    }
+    return 0;
+  };
+
+  const calcHubMonthlySetupCost = (hub?: Godown): number => {
+    if (!hub) return 0;
+    const totalSetup = Number(hub.totalSetupCost || 0);
+    const tenure = getHubTenureMonths(hub);
+    if (totalSetup > 0 && tenure > 0) {
+      return Number((totalSetup / tenure).toFixed(2));
+    }
+    return 0;
+  };
+
   // Rent Live Auto Calculations with Gated TDS & GST:
-  // TDS Amount = applyTds ? (Rent * 10%) : 0
-  // Total Rent After TDS = Rent - TDS Amount
-  // GST Amount = applyGst ? (Rent * 18%) : 0
-  // Total Rent Including GST = Total Rent After TDS + GST Amount
+  // TDS Amount = applyTds ? (Base Rent * 10%) : 0
+  // Total Rent After TDS = Base Rent - TDS Amount (paid to landlord)
+  // GST Amount = applyGst ? (Rent After TDS * 18%) : 0
+  // Total Rent Including GST = Total Rent After TDS + GST Amount (submitted to Flipkart)
   // Total = Total Rent Including GST + Electricity Bill + WiFi Bill + Sorter Payments + Petty Cash + Others
   const calcRentMath = (form: typeof rentForm) => {
     const rent = parseFloat(form.rent) || 0;
     const tdsAmount = form.applyTds ? Number((rent * 0.10).toFixed(2)) : 0;
     const totalRentAfterTds = Number((rent - tdsAmount).toFixed(2));
-    const gstAmount = form.applyGst ? Number((rent * 0.18).toFixed(2)) : 0;
+    const gstAmount = form.applyGst ? Number((totalRentAfterTds * 0.18).toFixed(2)) : 0;
     const totalRentIncludingGst = Number((totalRentAfterTds + gstAmount).toFixed(2));
     const elec = parseFloat(form.electricityBill) || 0;
     const wifi = parseFloat(form.wifiBill) || 0;
@@ -192,11 +217,15 @@ export const Finance: React.FC = () => {
   // Revenue Modal Open
   const openCreateRevenueModal = () => {
     setEditingRevenue(null);
-    setRevenueForm({
-      hubId: selectedHubId !== 'ALL' ? selectedHubId : (hubs[0]?.id ? String(hubs[0].id) : ''),
+    const defaultHubId = selectedHubId !== 'ALL' ? selectedHubId : (hubs[0]?.id ? String(hubs[0].id) : '');
+    const selectedHub = hubs.find((h) => String(h.id) === defaultHubId);
+    const autoSetup = calcHubMonthlySetupCost(selectedHub);
+    const autoRent = selectedHub && Number(selectedHub.monthlyRent || 0) > 0 ? Number(selectedHub.monthlyRent) : 0;
+    const initialForm = {
+      hubId: defaultHubId,
       financialYear: '2025-2026',
-      rent: '',
-      setupCostPerMonth: '',
+      rent: autoRent > 0 ? String(autoRent) : '',
+      setupCostPerMonth: autoSetup > 0 ? String(autoSetup) : '',
       electricity: '',
       wifi: '',
       manpower: '',
@@ -204,8 +233,26 @@ export const Finance: React.FC = () => {
       wmRefreshmentPettyCash: '',
       others: '',
       totalRevenue: '',
-    });
+    };
+    const initialTotal = calcTotalRevenue(initialForm);
+    initialForm.totalRevenue = initialTotal > 0 ? String(initialTotal) : '';
+    setRevenueForm(initialForm);
     setIsRevenueModalOpen(true);
+  };
+
+  const handleRevenueHubChange = (newHubId: string) => {
+    const selectedHub = hubs.find((h) => String(h.id) === newHubId);
+    const autoSetup = calcHubMonthlySetupCost(selectedHub);
+    const autoRent = selectedHub && Number(selectedHub.monthlyRent || 0) > 0 ? Number(selectedHub.monthlyRent) : 0;
+    const updated = {
+      ...revenueForm,
+      hubId: newHubId,
+      setupCostPerMonth: autoSetup > 0 ? String(autoSetup) : revenueForm.setupCostPerMonth,
+      rent: !editingRevenue && autoRent > 0 ? String(autoRent) : revenueForm.rent,
+    };
+    const liveSum = calcTotalRevenue(updated);
+    updated.totalRevenue = liveSum > 0 ? String(liveSum) : '';
+    setRevenueForm(updated);
   };
 
   const openEditRevenueModal = (item: FinanceTotalRevenue) => {
@@ -725,7 +772,7 @@ export const Finance: React.FC = () => {
             <FormField label="Hub Facility" required>
               <Select
                 value={revenueForm.hubId}
-                onChange={(e) => setRevenueForm({ ...revenueForm, hubId: e.target.value })}
+                onChange={(e) => handleRevenueHubChange(e.target.value)}
                 required
               >
                 <option value="">Select a Hub</option>
@@ -764,15 +811,44 @@ export const Finance: React.FC = () => {
               />
             </FormField>
 
-            <FormField label="Setup Cost / Month (₹)">
-              <Input
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={revenueForm.setupCostPerMonth}
-                onChange={(e) => handleRevenueFieldChange('setupCostPerMonth', e.target.value)}
-              />
+            <FormField
+              label="Setup Cost / Month (₹)"
+              hint={(() => {
+                const h = hubs.find((hub) => String(hub.id) === revenueForm.hubId);
+                const totalSetup = Number(h?.totalSetupCost || 0);
+                const tenure = getHubTenureMonths(h);
+                if (totalSetup > 0 && tenure > 0) {
+                  return `Hub Setup ${formatCurrency(totalSetup)} ÷ ${tenure} mo = ${formatCurrency(totalSetup / tenure)}/mo`;
+                }
+                return 'Auto-calculated when Hub setup cost & tenure exist';
+              })()}
+            >
+              <div className="space-y-1.5">
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  placeholder="0.00"
+                  value={revenueForm.setupCostPerMonth}
+                  onChange={(e) => handleRevenueFieldChange('setupCostPerMonth', e.target.value)}
+                />
+                {(() => {
+                  const h = hubs.find((hub) => String(hub.id) === revenueForm.hubId);
+                  const autoVal = calcHubMonthlySetupCost(h);
+                  if (autoVal > 0 && String(autoVal) !== revenueForm.setupCostPerMonth) {
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleRevenueFieldChange('setupCostPerMonth', String(autoVal))}
+                        className="text-[11px] font-medium text-accent hover:underline"
+                      >
+                        Apply Hub Setup Calculation ({formatCurrency(autoVal)}/mo)
+                      </button>
+                    );
+                  }
+                  return null;
+                })()}
+              </div>
             </FormField>
 
             <FormField label="Electricity (₹)">
@@ -1014,7 +1090,7 @@ export const Finance: React.FC = () => {
                     </span>
                   )}
                 </span>
-                <span className="text-[12px] text-muted block">Deduct 10% TDS from Base Rent</span>
+                <span className="text-[12px] text-muted block">Deduct 10% TDS from Base Rent (Paid to landlord)</span>
               </div>
               <input
                 type="checkbox"
@@ -1034,7 +1110,7 @@ export const Finance: React.FC = () => {
                     </span>
                   )}
                 </span>
-                <span className="text-[12px] text-muted block">Add 18% GST to Base Rent</span>
+                <span className="text-[12px] text-muted block">Add 18% GST from Rent After TDS (Flipkart)</span>
               </div>
               <input
                 type="checkbox"
@@ -1068,7 +1144,7 @@ export const Finance: React.FC = () => {
               </div>
 
               <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
-                <span className="text-[11px] text-muted block">Rent After TDS</span>
+                <span className="text-[11px] text-muted block">Rent After TDS (Landlord)</span>
                 <span className="font-medium text-text tabular-nums mt-1 block">
                   {formatCurrency(rentMathLive.totalRentAfterTds)}
                 </span>
@@ -1076,7 +1152,7 @@ export const Finance: React.FC = () => {
 
               <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] text-muted block">GST (18%)</span>
+                  <span className="text-[11px] text-muted block">GST 18% (on After TDS)</span>
                   {!rentForm.applyGst && (
                     <span className="text-[10px] font-medium text-muted bg-surface-sunken px-1.5 py-0.5 rounded-pill">
                       Off
@@ -1089,7 +1165,7 @@ export const Finance: React.FC = () => {
               </div>
 
               <div className="p-3 rounded-[14px] bg-surface-raised border border-border/60">
-                <span className="text-[11px] text-muted block">Rent Inc. GST</span>
+                <span className="text-[11px] text-muted block">After TDS + GST (Flipkart)</span>
                 <span className="font-medium text-text tabular-nums mt-1 block">
                   {formatCurrency(rentMathLive.totalRentIncludingGst)}
                 </span>

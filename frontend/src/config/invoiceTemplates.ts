@@ -117,9 +117,9 @@ export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTe
 };
 
 export const INVOICE_STATE_OPTIONS: Array<{ value: TaxInvoiceStateCode; label: string; prefix: string }> = [
-  { value: 'TG', label: 'Telangana (RGSTG)', prefix: 'RGSTG' },
-  { value: 'KA', label: 'Karnataka (RGSKA)', prefix: 'RGSKA' },
-  { value: 'AP', label: 'Andhra Pradesh (RGSAP)', prefix: 'RGSAP' },
+  { value: 'TG', label: 'Telangana', prefix: 'RGSTG' },
+  { value: 'KA', label: 'Karnataka', prefix: 'RGSKA' },
+  { value: 'AP', label: 'Andhra Pradesh', prefix: 'RGSAP' },
 ];
 
 export function normalizeInvoiceStateCode(rawState?: string): TaxInvoiceStateCode {

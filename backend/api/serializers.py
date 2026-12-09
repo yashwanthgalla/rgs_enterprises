@@ -153,6 +153,21 @@ class GodownSerializer(serializers.ModelSerializer):
             return '••••••••••••'
         return ""
 
+    def to_representation(self, instance):
+        ret = super().to_representation(instance)
+        # Ensure raw encrypted/sensitive credential metadata is redacted for non-admin/non-manager roles
+        request = self.context.get('request')
+        user_role = getattr(getattr(request, 'user', None), 'role', '').upper() if request else ''
+        if user_role == 'VIEWER':
+            ret['cctvUsername'] = None
+            ret['cctvPassword'] = ''
+            ret['cctvAccessUrl'] = None
+            ret['leaseContactMobile'] = None
+            ret['ownerAddress'] = None
+        if isinstance(ret.get('hubDetails'), dict) and 'cctvPassword' in ret['hubDetails']:
+            ret['hubDetails'] = {k: v for k, v in ret['hubDetails'].items() if k != 'cctvPassword'}
+        return ret
+
     class Meta:
         model = Godown
         fields = [

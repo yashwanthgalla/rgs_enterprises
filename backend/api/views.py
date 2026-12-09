@@ -209,8 +209,8 @@ def login_view(request):
             "mustChangePassword": user.must_change_password,
             "user": user_data
         })
-    except Exception as e:
-        return api_error(f"Login failed: {str(e)}", status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+    except Exception:
+        return api_error("Authentication service unavailable. Please try again.", status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
 
 @api_view(['GET'])
@@ -895,7 +895,7 @@ def godowns_view(request):
         end = start + size
         godowns = qs.order_by('id')[start:end]
 
-        data = GodownSerializer(godowns, many=True).data
+        data = GodownSerializer(godowns, many=True, context={'request': request}).data
         return api_success({
             "content": data,
             "totalElements": total_count,
@@ -1028,7 +1028,7 @@ def godown_detail_view(request, pk):
         return api_error("Godown not found", status_code=status.HTTP_404_NOT_FOUND)
 
     if request.method == 'GET':
-        return api_success(GodownSerializer(godown).data)
+        return api_success(GodownSerializer(godown, context={'request': request}).data)
 
     elif request.method in ('PUT', 'PATCH'):
         data = request.data.copy()
@@ -1171,7 +1171,7 @@ def godown_summary_view(request, pk):
     total_expenses = Expense.objects.filter(godown=godown, is_deleted=False).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
     return api_success({
-        "godown": GodownSerializer(godown).data,
+        "godown": GodownSerializer(godown, context={'request': request}).data,
         "totalRentCollected": float(total_rent_collected),
         "totalRentDue": float(total_rent_due),
         "totalExpenses": float(total_expenses),
@@ -1202,9 +1202,18 @@ def finance_total_revenue_view(request):
         if not hub_id or not financial_year:
             return api_error("hubId and financialYear are mandatory fields.")
 
-        # Auto calculate total revenue if not explicitly provided
+        # Auto calculate setupCostPerMonth from Hub total_setup_cost / tenure when omitted
         rent = Decimal(str(data.get('rent') or '0'))
-        setup_cost = Decimal(str(data.get('setupCostPerMonth') or '0'))
+        raw_setup = data.get('setupCostPerMonth')
+        if raw_setup is None or str(raw_setup).strip() == '':
+            hub_obj = Godown.objects.filter(pk=hub_id).first()
+            if hub_obj and hub_obj.total_setup_cost and hub_obj.lease_duration_months and hub_obj.lease_duration_months > 0:
+                setup_cost = (Decimal(str(hub_obj.total_setup_cost)) / Decimal(str(hub_obj.lease_duration_months))).quantize(Decimal('0.01'))
+            else:
+                setup_cost = Decimal('0')
+            data['setupCostPerMonth'] = setup_cost
+        else:
+            setup_cost = Decimal(str(raw_setup))
         electricity = Decimal(str(data.get('electricity') or '0'))
         wifi = Decimal(str(data.get('wifi') or '0'))
         manpower = Decimal(str(data.get('manpower') or '0'))
@@ -1371,6 +1380,27 @@ def get_next_invoice_number(state_input):
     }
 
 
+EXECUTIVE_ALLOWED_EMAILS = {
+    'rgsenterprise2026@gmail.com',
+    'nagayashwanthgalla@gmail.com',
+}
+
+
+def is_executive_member(user) -> bool:
+    """Only Sai Babu P and Yashwanth may access Invoice & Mailing endpoints."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    user_email = (getattr(user, 'email', '') or '').strip().lower()
+    user_name = (getattr(user, 'username', '') or '').strip().lower()
+    full_name = (getattr(user, 'full_name', '') or '').strip().lower()
+    return (
+        user_email in EXECUTIVE_ALLOWED_EMAILS
+        or user_name in {'saibabu', 'sai babu p', 'yashwanth'}
+        or 'sai babu' in full_name
+        or 'yashwanth' in full_name
+    )
+
+
 def _to_decimal(val, default='0'):
     if val is None or str(val).strip() == '':
         return Decimal(default)
@@ -1380,6 +1410,8 @@ def _to_decimal(val, default='0'):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def tax_invoice_next_number_view(request):
+    if not is_executive_member(request.user):
+        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     state_param = request.GET.get('state', 'Telangana')
     return api_success(get_next_invoice_number(state_param))
 
@@ -1387,6 +1419,8 @@ def tax_invoice_next_number_view(request):
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def tax_invoices_view(request):
+    if not is_executive_member(request.user):
+        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     ensure_tax_invoices_table()
 
     if request.method == 'GET':
@@ -1459,6 +1493,8 @@ def tax_invoices_view(request):
 @api_view(['GET', 'PUT', 'DELETE'])
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def tax_invoice_detail_view(request, pk):
+    if not is_executive_member(request.user):
+        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     ensure_tax_invoices_table()
     try:
         obj = TaxInvoice.objects.get(pk=pk)
@@ -1518,11 +1554,11 @@ def finance_rent_view(request):
             return api_error("hubId and period are mandatory fields.")
 
         # Live calculation formulas:
-        # TDS Amount = Rent * 10% (if tdsApplied, else 0)
-        # Total Rent After TDS = Rent - TDS Amount
-        # GST Amount = Rent * 18% (if gstApplied, else 0)
-        # Total Rent Including GST = Total Rent After TDS + GST Amount
-        # Total = Total Rent Including GST + Electricity Bill + Sorter Payments + Petty Cash
+        # TDS Amount = Base Rent * 10% (if tdsApplied, else 0)
+        # Total Rent After TDS = Base Rent - TDS Amount (paid to landlord)
+        # GST Amount = Rent After TDS * 18% (if gstApplied, else 0)
+        # Total Rent Including GST = Total Rent After TDS + GST Amount (submitted to Flipkart)
+        # Total = Total Rent Including GST + Electricity Bill + WiFi Bill + Sorter Payments + Petty Cash + Others
         rent = Decimal(str(data.get('rent') or '0'))
 
         raw_tds_applied = data.get('tdsApplied') if 'tdsApplied' in data else data.get('tds_applied')
@@ -1533,16 +1569,16 @@ def finance_rent_view(request):
 
         tds_percent = Decimal(str(data.get('tdsPercent') or '10'))
         if tds_applied:
-            tds_amount = (rent * tds_percent) / Decimal('100')
-            rent_after_tds = rent - tds_amount
+            tds_amount = ((rent * tds_percent) / Decimal('100')).quantize(Decimal('0.01'))
+            rent_after_tds = (rent - tds_amount).quantize(Decimal('0.01'))
         else:
             tds_amount = Decimal('0')
             rent_after_tds = rent
         
         gst_percent = Decimal(str(data.get('gstPercent') or '18'))
         if gst_applied:
-            gst_amount = (rent * gst_percent) / Decimal('100')
-            rent_inc_gst = rent_after_tds + gst_amount
+            gst_amount = ((rent_after_tds * gst_percent) / Decimal('100')).quantize(Decimal('0.01'))
+            rent_inc_gst = (rent_after_tds + gst_amount).quantize(Decimal('0.01'))
         else:
             gst_amount = Decimal('0')
             rent_inc_gst = rent_after_tds
@@ -1612,16 +1648,16 @@ def finance_rent_detail_view(request, pk):
 
         tds_percent = Decimal(str(data.get('tdsPercent', obj.tds_percent) or '10'))
         if tds_applied:
-            tds_amount = (rent * tds_percent) / Decimal('100')
-            rent_after_tds = rent - tds_amount
+            tds_amount = ((rent * tds_percent) / Decimal('100')).quantize(Decimal('0.01'))
+            rent_after_tds = (rent - tds_amount).quantize(Decimal('0.01'))
         else:
             tds_amount = Decimal('0')
             rent_after_tds = rent
         
         gst_percent = Decimal(str(data.get('gstPercent', obj.gst_percent) or '18'))
         if gst_applied:
-            gst_amount = (rent * gst_percent) / Decimal('100')
-            rent_inc_gst = rent_after_tds + gst_amount
+            gst_amount = ((rent_after_tds * gst_percent) / Decimal('100')).quantize(Decimal('0.01'))
+            rent_inc_gst = (rent_after_tds + gst_amount).quantize(Decimal('0.01'))
         else:
             gst_amount = Decimal('0')
             rent_inc_gst = rent_after_tds
@@ -1759,6 +1795,27 @@ def get_next_invoice_number(state_input):
     }
 
 
+EXECUTIVE_ALLOWED_EMAILS = {
+    'rgsenterprise2026@gmail.com',
+    'nagayashwanthgalla@gmail.com',
+}
+
+
+def is_executive_member(user) -> bool:
+    """Only Sai Babu P and Yashwanth may access Invoice & Mailing endpoints."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    user_email = (getattr(user, 'email', '') or '').strip().lower()
+    user_name = (getattr(user, 'username', '') or '').strip().lower()
+    full_name = (getattr(user, 'full_name', '') or '').strip().lower()
+    return (
+        user_email in EXECUTIVE_ALLOWED_EMAILS
+        or user_name in {'saibabu', 'sai babu p', 'yashwanth'}
+        or 'sai babu' in full_name
+        or 'yashwanth' in full_name
+    )
+
+
 def _to_decimal(val, default='0'):
     if val is None or str(val).strip() == '':
         return Decimal(default)
@@ -1768,6 +1825,8 @@ def _to_decimal(val, default='0'):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def tax_invoice_next_number_view(request):
+    if not is_executive_member(request.user):
+        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     state_param = request.GET.get('state', 'Telangana')
     return api_success(get_next_invoice_number(state_param))
 
@@ -1775,6 +1834,8 @@ def tax_invoice_next_number_view(request):
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def tax_invoices_view(request):
+    if not is_executive_member(request.user):
+        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     ensure_tax_invoices_table()
 
     if request.method == 'GET':
@@ -1847,6 +1908,8 @@ def tax_invoices_view(request):
 @api_view(['GET', 'PUT', 'DELETE'])
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def tax_invoice_detail_view(request, pk):
+    if not is_executive_member(request.user):
+        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     ensure_tax_invoices_table()
     try:
         obj = TaxInvoice.objects.get(pk=pk)
@@ -2906,28 +2969,14 @@ def settings_view(request):
 
 
 # ============================================================================
-# STATELESS DIRECT MAILING (Exclusive to Sai Babu P)
+# STATELESS DIRECT MAILING (Exclusive to Sai Babu P & Yashwanth)
 # ============================================================================
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
 def send_mailing_view(request):
-    user = request.user
-
-    # Strict access control: Only Sai Babu P is authorized
-    user_email = (getattr(user, 'email', '') or '').strip().lower()
-    user_name = (getattr(user, 'username', '') or '').strip().lower()
-    full_name = (getattr(user, 'full_name', '') or '').strip().lower()
-
-    is_sai_babu = (
-        user_email == 'rgsenterprise2026@gmail.com'
-        or 'saibabu' in user_name
-        or 'sai babu' in full_name
-        or user_name == 'sai babu p'
-    )
-
-    if not is_sai_babu:
+    if not is_executive_member(request.user):
         return api_error(
-            "Access Restricted. Available soon.",
+            "You do not have permission to access executive mailing.",
             status_code=status.HTTP_403_FORBIDDEN
         )
 

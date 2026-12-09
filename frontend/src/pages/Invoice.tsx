@@ -545,7 +545,7 @@ export const Invoice: React.FC = () => {
 
       const savedInv = normalizeTaxInvoice(savedRaw);
       if (alsoDownloadPdf) {
-        downloadTaxInvoicePdf(savedInv);
+        await downloadTaxInvoicePdf(savedInv);
       }
 
       setEditingId(null);
@@ -743,11 +743,7 @@ export const Invoice: React.FC = () => {
 
         {/* Section 1: Period, Hub & Sequence */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-          <FormField
-            label="Billing Period (Month)"
-            required
-            hint={`Period: ${formData.billingPeriod || 'Select month'}`}
-          >
+          <FormField label="Billing Period" required>
             <Input
               type="month"
               value={formData.billingMonth}
@@ -755,11 +751,7 @@ export const Invoice: React.FC = () => {
             />
           </FormField>
 
-          <FormField
-            label="Bill Date"
-            required
-            hint={`Prints as: ${formatDisplayBillDate(formData.billDate)}`}
-          >
+          <FormField label="Bill Date" required>
             <DatePickerField
               value={formData.billDate}
               onChange={(val) => setFormData((prev) => ({ ...prev, billDate: val }))}
@@ -767,11 +759,7 @@ export const Invoice: React.FC = () => {
             />
           </FormField>
 
-          <FormField
-            label="Invoice Number (Auto-Incremented)"
-            required
-            hint={`Prefix ${INVOICE_STATE_TEMPLATES[formData.stateCode].prefix} • Next: ${nextNumbersByState[formData.stateCode]}`}
-          >
+          <FormField label="Invoice Number" required>
             <Input
               value={formData.invoiceNumber}
               onChange={(e) =>
@@ -781,7 +769,7 @@ export const Invoice: React.FC = () => {
             />
           </FormField>
 
-          <FormField label="Invoice For" required hint={`HSN: ${formData.hsnCode || '998599'}`}>
+          <FormField label="Invoice For" required>
             <Input
               value={formData.invoiceFor}
               onChange={(e) => {
@@ -801,7 +789,7 @@ export const Invoice: React.FC = () => {
 
         {/* Hub Selection & Line Description */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          <FormField label="Select Hub (Auto-fills Rent & ERP Name)">
+          <FormField label="Select Hub">
             <Select
               value={formData.hubId || (formData.hubName ? 'CUSTOM' : '')}
               onChange={(e) => handleHubChange(e.target.value)}
@@ -890,7 +878,7 @@ export const Invoice: React.FC = () => {
               <div className="flex items-center justify-between">
                 <h3 className="text-[14px] font-medium text-text flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-accent" aria-hidden="true" />
-                  Billed To ({INVOICE_STATE_TEMPLATES[formData.stateCode].state})
+                  Billed To
                 </h3>
                 <Badge variant="closed">{formData.billedToGstin}</Badge>
               </div>
@@ -933,7 +921,7 @@ export const Invoice: React.FC = () => {
               <div className="flex items-center justify-between">
                 <h3 className="text-[14px] font-medium text-text flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-accent" aria-hidden="true" />
-                  Vendor Details ({formData.vendorName})
+                  Vendor Details
                 </h3>
                 <Badge variant="active">{formData.vendorGstin}</Badge>
               </div>
@@ -1005,7 +993,7 @@ export const Invoice: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            <FormField label="Total Amount Before Tax (₹)" required>
+            <FormField label="Total Amount Before Tax" required>
               <Input
                 type="number"
                 step="0.01"
@@ -1014,7 +1002,7 @@ export const Invoice: React.FC = () => {
                 placeholder="e.g. 108924"
               />
             </FormField>
-            <FormField label="CGST (%)">
+            <FormField label="CGST %">
               <Input
                 type="number"
                 step="0.01"
@@ -1022,7 +1010,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleTaxInputChange('cgstPercent', e.target.value)}
               />
             </FormField>
-            <FormField label="SGST (%)">
+            <FormField label="SGST %">
               <Input
                 type="number"
                 step="0.01"
@@ -1030,7 +1018,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleTaxInputChange('sgstPercent', e.target.value)}
               />
             </FormField>
-            <FormField label="IGST (%)">
+            <FormField label="IGST %">
               <Input
                 type="number"
                 step="0.01"
@@ -1041,7 +1029,7 @@ export const Invoice: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-lg bg-surface-sunken border border-border-ink/80">
-            <FormField label="CGST Amount (₹)">
+            <FormField label="CGST Amount">
               <Input
                 type="number"
                 step="0.01"
@@ -1049,7 +1037,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleManualTaxAmountChange('cgstAmount', e.target.value)}
               />
             </FormField>
-            <FormField label="SGST Amount (₹)">
+            <FormField label="SGST Amount">
               <Input
                 type="number"
                 step="0.01"
@@ -1057,7 +1045,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleManualTaxAmountChange('sgstAmount', e.target.value)}
               />
             </FormField>
-            <FormField label="IGST Amount (₹)">
+            <FormField label="IGST Amount">
               <Input
                 type="number"
                 step="0.01"
@@ -1065,7 +1053,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleManualTaxAmountChange('igstAmount', e.target.value)}
               />
             </FormField>
-            <FormField label="Total GST Amount (₹)">
+            <FormField label="Total GST Amount">
               <Input
                 type="number"
                 step="0.01"
@@ -1073,7 +1061,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleManualTaxAmountChange('totalGstAmount', e.target.value)}
               />
             </FormField>
-            <FormField label="Total Amount After Tax (₹)">
+            <FormField label="Total Amount After Tax">
               <Input
                 type="number"
                 step="0.01"
@@ -1081,7 +1069,7 @@ export const Invoice: React.FC = () => {
                 onChange={(e) => handleManualTaxAmountChange('totalAmountAfterTax', e.target.value)}
               />
             </FormField>
-            <FormField label="Grand Total Rounded (₹)">
+            <FormField label="Grand Total Rounded">
               <Input
                 type="number"
                 step="0.01"
@@ -1168,9 +1156,9 @@ export const Invoice: React.FC = () => {
           glass={false}
           options={[
             { value: 'ALL', label: 'All States', count: stateCounts.ALL },
-            { value: 'TG', label: 'Telangana (RGSTG)', count: stateCounts.TG },
-            { value: 'KA', label: 'Karnataka (RGSKA)', count: stateCounts.KA },
-            { value: 'AP', label: 'Andhra Pradesh (RGSAP)', count: stateCounts.AP },
+            { value: 'TG', label: 'Telangana', count: stateCounts.TG },
+            { value: 'KA', label: 'Karnataka', count: stateCounts.KA },
+            { value: 'AP', label: 'Andhra Pradesh', count: stateCounts.AP },
           ]}
         />
 
@@ -1315,7 +1303,7 @@ export const Invoice: React.FC = () => {
         {previewInvoice && (
           <div className="space-y-5">
             <div className="overflow-x-auto rounded-lg border border-border-ink bg-surface-raised">
-              <table className="w-full min-w-[640px] border-collapse text-[12px] leading-[17px] text-text">
+              <table className="w-full min-w-[640px] border-collapse text-[12px] leading-[17px] text-text font-['Carlito',Calibri,sans-serif]">
                 <colgroup>
                   <col className="w-[15.7%]" />
                   <col className="w-[24.2%]" />

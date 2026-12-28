@@ -60,22 +60,22 @@ const SMART_TEMPLATES = [
   {
     title: 'Formal Warehouse Announcement',
     subject: 'Official Notice: Warehouse Facility Inspection Schedule',
-    body: 'Dear Client / Partner,\n\nPlease be advised that our management team will conduct a comprehensive facility and safety inspection of the godown premises in the coming week.\n\nKindly ensure relevant on-site supervisors are available during this scheduled visit.\n\nWarm regards,\nSai Babu P',
+    body: 'Dear Client / Partner,\n\nPlease be advised that our management team will conduct a comprehensive facility and safety inspection of the godown premises in the coming week.\n\nKindly ensure relevant on-site supervisors are available during this scheduled visit.\n\nWarm regards,\nRGS Enterprises',
   },
   {
     title: 'Urgent Payment / Due Notice',
     subject: 'Monthly Rental Invoice & Account Statement — RGS Enterprises',
-    body: 'Dear Tenant,\n\nWe would like to remind you that your monthly lease payment is due for the current cycle. Please review your account statement and clear any pending dues at your earliest convenience.\n\nIf payment has already been processed, please disregard this notice.\n\nSincerely,\nSai Babu P',
+    body: 'Dear Tenant,\n\nWe would like to remind you that your monthly lease payment is due for the current cycle. Please review your account statement and clear any pending dues at your earliest convenience.\n\nIf payment has already been processed, please disregard this notice.\n\nSincerely,\nRGS Enterprises',
   },
   {
     title: 'Operations & Maintenance Memo',
     subject: 'Operational Notice: Scheduled Maintenance & Security Review',
-    body: 'Dear Team,\n\nThis is an official communication regarding our upcoming periodic infrastructure maintenance and CCTV surveillance audit.\n\nPlease coordinate with your local godown supervisors to ensure smooth operations.\n\nBest regards,\nSai Babu P',
+    body: 'Dear Team,\n\nThis is an official communication regarding our upcoming periodic infrastructure maintenance and CCTV surveillance audit.\n\nPlease coordinate with your local godown supervisors to ensure smooth operations.\n\nBest regards,\nRGS Enterprises',
   },
   {
     title: 'Polite Partnership Inquiry',
     subject: 'Inquiry Regarding Commercial Warehouse Allocation',
-    body: 'Dear Business Partner,\n\nThank you for reaching out regarding warehouse space availability at RGS Enterprises. We would be pleased to schedule a discussion to review your capacity requirements and logistics timeline.\n\nPlease let us know your preferred meeting schedule.\n\nBest regards,\nSai Babu P',
+    body: 'Dear Business Partner,\n\nThank you for reaching out regarding warehouse space availability at RGS Enterprises. We would be pleased to schedule a discussion to review your capacity requirements and logistics timeline.\n\nPlease let us know your preferred meeting schedule.\n\nBest regards,\nRGS Enterprises',
   },
 ];
 
@@ -472,10 +472,10 @@ export const Mailing: React.FC = () => {
                 </div>
                 <div>
                   <p className="text-[13px] font-medium text-text">
-                    Sai Babu P <span className="font-normal text-muted">‹nagayashwanthgalla@outlook.com›</span>
+                    {user?.fullName} <span className="font-normal text-muted">via RGS Enterprises</span>
                   </p>
                   <p className="text-[12px] text-muted">
-                    Managing Director • RGS Enterprises
+                    RGS Enterprises
                   </p>
                 </div>
               </div>
@@ -1052,7 +1052,7 @@ export const Mailing: React.FC = () => {
                   </p>
                 )}
                 <p>
-                  <strong className="text-text font-medium">From:</strong> Sai Babu P &lt;nagayashwanthgalla@outlook.com&gt;
+                  <strong className="text-text font-medium">From:</strong> {user?.fullName} via RGS Enterprises
                 </p>
                 <p className="flex items-center gap-2">
                   <strong className="text-text font-medium">Subject:</strong>{' '}
@@ -1121,9 +1121,9 @@ export const Mailing: React.FC = () => {
                       />
                     </div>
                     <div className="text-[12px] text-muted space-y-0.5">
-                      <p className="font-medium text-text text-[14px]">Sai Babu P</p>
+                      <p className="font-medium text-text text-[14px]">{user?.fullName}</p>
                       <p className="text-[12px] font-medium text-accent">
-                        Managing Director • RGS Enterprises
+                        RGS Enterprises
                       </p>
                       <p className="text-[11px] text-muted">
                         Warehouse &amp; Facility Management Operations

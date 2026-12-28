@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { queryClient, STALE_TIMES } from '../api/queryClient';
 import { queryKeys } from '../api/queryKeys';
@@ -196,6 +196,7 @@ const generateGoogleMapsUrl = (address: string): string => {
 
 export const Godowns: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user } = useAuth();
   const isViewer = user?.role === 'VIEWER';
   const { formatCurrency } = useSettings();
@@ -205,7 +206,7 @@ export const Godowns: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState('ALL');
 
   // Modal State
-  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isModalOpen, setIsModalOpen] = useState(() => !!location.state?.createHub && !isViewer);
   const [editingGodown, setEditingGodown] = useState<Godown | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [isCustomGoogleLocation, setIsCustomGoogleLocation] = useState(false);
@@ -318,6 +319,10 @@ export const Godowns: React.FC = () => {
     });
     setIsModalOpen(true);
   };
+
+  React.useEffect(() => {
+    if (location.state?.createHub) navigate('/hubs', { replace: true, state: null });
+  }, [location.state, navigate]);
 
   const handleStateChange = (selectedState: string) => {
     const nextCode = computeNextHubCode(selectedState, godowns, editingGodown?.id);
@@ -763,7 +768,7 @@ export const Godowns: React.FC = () => {
         <div>
           <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text flex items-center gap-3 flex-wrap">
             <span>
-              Hubs <span className="font-normal">Directory</span>
+              Hubs
             </span>
             <Badge variant="dock" size="sm" className="tabular-nums">
               {godowns.length} Facilities
@@ -777,7 +782,7 @@ export const Godowns: React.FC = () => {
             onClick={handleExportHubs}
             icon={<Download className="w-4 h-4" aria-hidden="true" />}
           >
-            Export Excel
+            Export CSV
           </Button>
           {!isViewer && (
             <Button
@@ -1002,7 +1007,7 @@ export const Godowns: React.FC = () => {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         title={editingGodown ? `Edit Hub: ${editingGodown.erpName || editingGodown.name}` : 'Add New Hub'}
-        description="Capture complete hub information, lease timeline, operations, connectivity, CCTV credentials, and licensing details."
+        description="Enter the location, tenant, lease and licence details for this hub."
         maxWidth="3xl"
       >
         <form onSubmit={handleSubmit} className="space-y-6">
@@ -1014,7 +1019,7 @@ export const Godowns: React.FC = () => {
                 1
               </div>
               <h4 className="text-[15px] font-medium text-text">
-                1. Hub Information
+                Hub Information
               </h4>
             </div>
 
@@ -1197,7 +1202,7 @@ export const Godowns: React.FC = () => {
                 2
               </div>
               <h4 className="text-[15px] font-medium text-text">
-                2. Lease Information
+                Lease Information
               </h4>
             </div>
 
@@ -1244,7 +1249,7 @@ export const Godowns: React.FC = () => {
                 3
               </div>
               <h4 className="text-[15px] font-medium text-text">
-                3. Operations Information
+                Operations Information
               </h4>
             </div>
 
@@ -1278,7 +1283,7 @@ export const Godowns: React.FC = () => {
                 </div>
                 <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-accent" />
-                  <span>4. Labour Licence</span>
+                  <span>Labour Licence</span>
                 </h4>
               </div>
 
@@ -1343,7 +1348,7 @@ export const Godowns: React.FC = () => {
                 </div>
                 <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                   <FileCheck className="w-4 h-4 text-accent" />
-                  <span>5. Trade Licence</span>
+                  <span>Trade Licence</span>
                 </h4>
               </div>
 
@@ -1407,7 +1412,7 @@ export const Godowns: React.FC = () => {
               </div>
               <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                 <IndianRupee className="w-4 h-4 text-accent" />
-                <span>6. Financial Information (Numeric, Non-negative, 2 Decimals)</span>
+                <span>Financial Information</span>
               </h4>
             </div>
 
@@ -1455,7 +1460,7 @@ export const Godowns: React.FC = () => {
               </div>
               <h4 className="text-[15px] font-medium text-text flex items-center gap-1.5">
                 <Building className="w-4 h-4 text-accent" />
-                <span>7. Lease Contact and Owner Information</span>
+                <span>Lease Contact and Owner Information</span>
               </h4>
             </div>
 
@@ -1511,7 +1516,8 @@ export const Godowns: React.FC = () => {
 
           {/* Docked Cancel / Save Bar */}
           <DockBar
-            sticky
+            sticky={false}
+            className="mt-6"
             label={editingGodown ? 'Editing Hub' : 'New Hub'}
             summary={formData.name.trim() || 'Untitled Facility'}
             secondaryLabel={formData.monthlyRent ? `Rent ₹${formData.monthlyRent}/mo` : undefined}

@@ -5,7 +5,6 @@ import {
   Warehouse,
   IndianRupee,
   Receipt,
-  AlertTriangle,
   AlertCircle,
   ShieldCheck,
   Wifi,
@@ -19,7 +18,6 @@ import {
   Activity,
   Building2,
   Clock,
-  Search,
   Bell,
 } from 'lucide-react';
 import { queryKeys } from '../api/queryKeys';
@@ -29,7 +27,7 @@ import { Card } from '../components/ui/Card';
 import { Button, IconButton } from '../components/ui/Button';
 import { Badge } from '../components/ui/Badge';
 import { FilterChipGroup } from '../components/ui/Chips';
-import { DockBar } from '../components/ui/DockBar';
+import { CashflowChart } from '../components/ui/CashflowChart';
 import { Input } from '../components/ui/Input';
 import { CardSkeleton, TableSkeleton } from '../components/ui/Skeleton';
 import {
@@ -43,7 +41,7 @@ import {
 } from '../components/ui/Table';
 import { useSettings } from '../context/SettingsContext';
 import { useAuth } from '../context/AuthContext';
-import { dashboardApi, godownApi, expenseApi } from '../services/api';
+import { dashboardApi, godownApi, expenseApi, clearApiCache } from '../services/api';
 import { Godown, Expense } from '../types';
 
 type AttentionSeverity = 'critical' | 'warning' | 'info';
@@ -113,7 +111,6 @@ export const Dashboard: React.FC = () => {
 
   const [attentionFilter, setAttentionFilter] = useState<AttentionCategory>('ALL');
   const [hubStatusFilter, setHubStatusFilter] = useState<HubFilterStatus>('ALL');
-  const [showQuickSearch, setShowQuickSearch] = useState(false);
   const [quickQuery, setQuickQuery] = useState('');
   const attentionRef = useRef<HTMLDivElement>(null);
 
@@ -173,6 +170,7 @@ export const Dashboard: React.FC = () => {
     statsQuery.isFetching || hubsQuery.isFetching || remindersQuery.isFetching;
 
   const refreshAll = () => {
+    clearApiCache();
     void statsQuery.refetch();
     void remindersQuery.refetch();
     void trendQuery.refetch();
@@ -182,12 +180,12 @@ export const Dashboard: React.FC = () => {
 
   const displayName = useMemo(() => {
     const raw = user?.fullName || user?.username || 'Operator';
-    return raw.trim();
+    return raw.trim().split(' ')[0];
   }, [user]);
 
-  const currentMonthLabel = useMemo(() => {
-    return new Date().toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
-  }, []);
+  const [currentMonthLabel] = useState(() => {
+    return new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  });
 
   // Portfolio Status & KPI derivations
   const portfolioMetrics = useMemo(() => {
@@ -216,7 +214,7 @@ export const Dashboard: React.FC = () => {
     }
 
     const total = stats?.totalGodowns ?? hubs.length;
-    const activeTotal = stats?.activeGodowns ?? active;
+    const activeTotal = active;
     const maintOrYet = maint + yetToLive;
     const activeSharePct = total > 0 ? Math.round((activeTotal / total) * 100) : 0;
     const activeMonthlyRent = stats?.monthlyRentExpected ?? activeRentSum;
@@ -474,7 +472,7 @@ export const Dashboard: React.FC = () => {
     };
   }, [trends, expenses]);
 
-  // Recent Activity
+  // Recent activity
   const recentActivity = useMemo(() => {
     const entries: Array<{
       id: string;
@@ -516,88 +514,31 @@ export const Dashboard: React.FC = () => {
       .slice(0, 6);
   }, [hubs, expenses, formatCurrency]);
 
+  const isEmpty = !initialLoading && !hasError && !portfolioMetrics.total &&
+    !stats?.totalStaff && !stats?.totalAssets && !expenses.length && !reminders.length;
+  const addHub = () => navigate('/hubs', { state: { createHub: true } });
   const donutRadius = 52;
   const donutCircumference = 2 * Math.PI * donutRadius;
 
   return (
-    <div className="space-y-7 animate-fadeIn duration-320 ease-out">
-      {/* Greeting Header (Large Light Type + Round Glass Actions + Filter Chips) */}
-      <section className="space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[34px] leading-[40px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text">
-              <span className="font-light">Hey, </span>
-              <span className="font-normal">{displayName}</span>
-            </h1>
-            <p className="text-[14px] leading-[22px] text-muted mt-1.5">
-              Managing <strong className="font-medium text-text tabular-nums">{portfolioMetrics.total}</strong> facilities across your hub network
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <IconButton
-              variant="ghost"
-              size="md"
-              label="Filter hubs on console"
-              onClick={() => setShowQuickSearch((prev) => !prev)}
-            >
-              <Search className="w-[18px] h-[18px] stroke-[1.75]" aria-hidden="true" />
-            </IconButton>
-
-            <IconButton
-              variant="ghost"
-              size="md"
-              label={`Needs Attention (${attentionItems.length})`}
-              badgeCount={attentionItems.length}
-              onClick={() => attentionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-            >
-              <Bell className="w-[18px] h-[18px] stroke-[1.75]" aria-hidden="true" />
-            </IconButton>
-
-            <IconButton
-              variant="ghost"
-              size="md"
-              label="Refresh console data"
-              onClick={refreshAll}
-            >
-              <RefreshCw className={`w-[18px] h-[18px] stroke-[1.75] ${isRefreshing ? 'animate-spin' : ''}`} aria-hidden="true" />
-            </IconButton>
-
-            <Button
-              variant="primary"
-              size="md"
-              onClick={() => navigate('/hubs')}
-              icon={<Plus className="w-4 h-4" aria-hidden="true" />}
-            >
-              New Hub
-            </Button>
-          </div>
+    <div className="dashboard space-y-5 animate-fadeIn">
+      <section className="flex flex-wrap items-center justify-between gap-4 pb-1">
+        <div>
+          <h1>Overview</h1>
+          <p className="mt-1.5 text-muted text-[13px]">Welcome back, {displayName} <span aria-hidden="true" className="mx-1.5">·</span> {currentMonthLabel}</p>
         </div>
-
-        {/* Filter Chips Row + Expandable Pill Search */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <FilterChipGroup<HubFilterStatus>
-            value={hubStatusFilter}
-            onChange={setHubStatusFilter}
-            options={[
-              { value: 'ALL', label: 'All', count: portfolioMetrics.total },
-              { value: 'ACTIVE', label: 'Active', count: portfolioMetrics.activeTotal },
-              { value: 'MAINT', label: 'Maintenance', count: portfolioMetrics.maint },
-              { value: 'PENDING', label: 'Pending', count: portfolioMetrics.yetToLive },
-            ]}
-          />
-
-          {showQuickSearch && (
-            <div className="w-full md:w-72 animate-fadeIn duration-150">
-              <Input
-                type="search"
-                pill
-                value={quickQuery}
-                onChange={(e) => setQuickQuery(e.target.value)}
-                placeholder="Quick search hub, code, city..."
-                aria-label="Quick search hubs"
-              />
-            </div>
+        <div className="flex items-center gap-2.5">
+          <IconButton variant="ghost" label="Refresh dashboard" onClick={refreshAll} disabled={isRefreshing}>
+            <RefreshCw size={17} className={isRefreshing ? 'animate-spin' : ''} />
+          </IconButton>
+          {!isEmpty && <IconButton variant="ghost" label={`Needs attention (${attentionItems.length})`} badgeCount={attentionItems.length}
+            onClick={() => attentionRef.current?.scrollIntoView({ block: 'start' })}>
+            <Bell size={18} />
+          </IconButton>}
+          {!isEmpty && user?.role !== 'VIEWER' && (
+            <Button onClick={addHub} icon={<Plus size={17} />}>
+              Add hub
+            </Button>
           )}
         </div>
       </section>
@@ -609,10 +550,10 @@ export const Dashboard: React.FC = () => {
             <AlertCircle className="w-5 h-5 text-status-danger shrink-0 mt-0.5" aria-hidden="true" />
             <div>
               <p className="text-[14px] leading-[20px] font-medium text-status-danger">
-                Unable to load live portfolio telemetry
+                Could not load your overview
               </p>
               <p className="text-[13px] leading-[18px] text-text mt-0.5">
-                Check backend connectivity or try refreshing the console data.
+                Check your connection and try again.
               </p>
             </div>
           </div>
@@ -622,8 +563,28 @@ export const Dashboard: React.FC = () => {
         </Card>
       )}
 
-      {/* Top Row: 4 Cream KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+      {isEmpty && (
+        <Card className="flex flex-col items-center text-center px-6 py-16 sm:py-24">
+          <div className="flex items-center justify-center w-16 h-16 rounded-[20px] bg-accent/10 text-accent mb-5">
+            <Warehouse size={30} strokeWidth={1.65} />
+          </div>
+          <h2 className="text-[22px] font-semibold tracking-tight">Your workspace is ready</h2>
+          {user?.role === 'VIEWER' ? (
+            <p className="mt-2 text-sm text-muted">No hubs have been assigned to this account.</p>
+          ) : (
+            <>
+              <p className="my-5 max-w-sm text-[15px] text-muted leading-relaxed">
+                Add your first hub to start tracking leases, rent payments and utility bills.
+              </p>
+              <Button onClick={addHub} icon={<Plus size={17} />}>Add hub</Button>
+            </>
+          )}
+        </Card>
+      )}
+
+      {!hasError && !isEmpty && <>
+      {/* Workspace totals */}
+      <section className="grid grid-cols-2 min-[1150px]:grid-cols-4 gap-3 md:gap-4">
         {initialLoading ? (
           <>
             <CardSkeleton />
@@ -634,15 +595,15 @@ export const Dashboard: React.FC = () => {
         ) : (
           <>
             <StatCard
-              title="Total Hubs"
+              title="Total hubs"
               value={portfolioMetrics.total}
-              subtitle={`${(stats?.totalCapacitySqFt || 0).toLocaleString('en-IN')} sq.ft network`}
+              subtitle={`${(stats?.totalCapacitySqFt || 0).toLocaleString('en-IN')} sq ft`}
               icon={Warehouse}
               color="brand"
               onClick={() => navigate('/hubs')}
             />
             <StatCard
-              title="Total Revenue"
+              title="Total revenue"
               value={formatCurrency(stats?.monthlyTotalRevenue ?? 0)}
               subtitle={`Net profit ${formatCurrency(
                 stats?.monthlyProfit ??
@@ -653,50 +614,114 @@ export const Dashboard: React.FC = () => {
               onClick={() => navigate(isAdmin ? '/finance/revenue' : '/hubs')}
             />
             <StatCard
-              title="Active Monthly Rent"
+              title="Monthly rent"
               value={formatCurrency(portfolioMetrics.activeMonthlyRent)}
               subtitle={`Outflow ${formatCurrency(stats?.monthlyRentTotal ?? 0)}`}
               icon={IndianRupee}
-              color="brand"
+              color="pending"
               onClick={() => navigate(isAdmin ? '/finance/rent' : '/hubs')}
             />
             <StatCard
-              title="Monthly Operating Bills"
+              title="Operating bills"
               value={formatCurrency(portfolioMetrics.monthlyExpenses)}
-              subtitle={`${portfolioMetrics.pendingBillsCount} pending payment`}
-              trend={
-                portfolioMetrics.pendingBillsCount > 0
-                  ? { value: `${portfolioMetrics.pendingBillsCount} due`, isPositive: false }
-                  : undefined
-              }
+              subtitle={portfolioMetrics.pendingBillsCount ? `${portfolioMetrics.pendingBillsCount} pending` : 'No pending bills'}
               icon={Receipt}
-              color="pending"
+              color="amber"
               onClick={() => navigate('/information/electricity')}
             />
           </>
         )}
       </section>
 
-      {/* Main Operations Grid: Needs Attention Hero Card (Ember Gradient) + Status & Hub Model */}
-      <section ref={attentionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Hero Card: Orange gradient, white text ONLY at >=24px at deep end, white rounded rows inside */}
-        <Card variant="hero" className="lg:col-span-7 p-6 lg:p-7 flex flex-col gap-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-pill bg-surface-raised text-accent flex items-center justify-center shrink-0 shadow-sm">
-                <AlertTriangle className="w-5 h-5" aria-hidden="true" />
-              </div>
-              <div>
-                <h2 className="text-[24px] leading-[30px] sm:text-[28px] sm:leading-[34px] font-normal tracking-[-0.015em] text-accent-contrast">
-                  Needs Attention
-                </h2>
-              </div>
+      <section className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <CashflowChart months={trends} loading={trendQuery.isLoading} error={trendQuery.isError} />
+          {/* Status Donut */}
+          <Card padded className="lg:col-span-5 min-w-0">
+            <div className="flex items-center justify-between pb-4 border-b border-border/70">
+              <h2 className="text-[20px] leading-[28px] font-medium text-text">
+                Hub status
+              </h2>
+              <button onClick={() => navigate('/hubs')} className="flex items-center gap-1 text-accent text-[13px] font-medium">View hubs <ArrowRight size={14} /></button>
             </div>
 
-            <div className="inline-flex items-center gap-2 self-start sm:self-auto px-3.5 h-9 rounded-pill bg-surface-raised text-text text-[13px] font-medium shadow-sm tabular-nums">
-              <span className="w-2 h-2 rounded-full bg-accent" aria-hidden="true" />
-              <span>{attentionItems.length} Open Items</span>
-            </div>
+            {statusSegments.total === 0 ? (
+              <p className="py-8 text-center text-[13px] text-muted">
+                No hub status records yet.
+              </p>
+            ) : (
+              <div className="pt-6 flex flex-col sm:flex-row lg:flex-col xl:flex-row items-center justify-center gap-5">
+                <div className="relative w-40 h-40 shrink-0 flex items-center justify-center">
+                  <svg viewBox="0 0 128 128" className="w-full h-full -rotate-90" role="img" aria-label="Hub status donut chart">
+                    <circle
+                      cx="64"
+                      cy="64"
+                      r={donutRadius}
+                      fill="none"
+                      stroke="var(--border)"
+                      strokeWidth="13"
+                    />
+                    {statusSegments.items.reduce<{ offset: number; nodes: React.ReactNode[] }>(
+                      (acc, seg) => {
+                        const length = (seg.count / statusSegments.total) * donutCircumference;
+                        const node =
+                          seg.count > 0 ? (
+                            <circle
+                              key={seg.key}
+                              cx="64"
+                              cy="64"
+                              r={donutRadius}
+                              fill="none"
+                              stroke={seg.color}
+                              strokeWidth="13"
+                              strokeDasharray={`${Math.max(length - 2, 1)} ${donutCircumference - Math.max(length - 2, 1)}`}
+                              strokeDashoffset={-acc.offset}
+                              strokeLinecap="round"
+                            />
+                          ) : null;
+                        return { offset: acc.offset + length, nodes: [...acc.nodes, node] };
+                      },
+                      { offset: 0, nodes: [] }
+                    ).nodes}
+                  </svg>
+                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+                    <span className="text-[30px] leading-[34px] font-semibold text-text tabular-nums">
+                      {statusSegments.total}
+                    </span>
+                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
+                      Hubs
+                    </span>
+                  </div>
+                </div>
+
+                <div className="w-full space-y-3">
+                  {statusSegments.items.map((seg) => (
+                    <div key={seg.key} className="flex items-center justify-between text-[13px] leading-[18px]">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className="w-2.5 h-2.5 rounded-full shrink-0"
+                          style={{ backgroundColor: seg.color }}
+                          aria-hidden="true"
+                        />
+                        <span className="text-text font-medium truncate">{seg.label}</span>
+                      </div>
+                      <div className="flex items-center gap-2 tabular-nums shrink-0">
+                        <span className="font-medium text-text">{seg.count}</span>
+                        <span className="text-muted text-[12px]">({seg.pct}%)</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </Card>
+
+      </section>
+
+      <section ref={attentionRef} className="grid grid-cols-1 lg:grid-cols-12 gap-5 scroll-mt-20">
+        <Card padded className="min-w-0 lg:col-span-7 flex flex-col gap-4">
+          <div className="flex items-center gap-2.5">
+            <h2 className="text-[19px]">Needs attention</h2>
+            <Badge variant={attentionItems.length ? 'maint' : 'neutral'}>{attentionItems.length}</Badge>
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-3">
@@ -705,36 +730,36 @@ export const Dashboard: React.FC = () => {
               onChange={setAttentionFilter}
               glass={false}
               options={[
-                { value: 'ALL', label: `All (${attentionItems.length})` },
-                { value: 'COMPLIANCE', label: 'Lease & Licences' },
-                { value: 'INFRA', label: 'Broadband & CCTV' },
+                { value: 'ALL', label: `All` },
+                { value: 'COMPLIANCE', label: 'Compliance' },
+                { value: 'INFRA', label: 'Wi-Fi & CCTV' },
                 { value: 'BILLING', label: 'Billing' },
               ]}
             />
           </div>
 
-          {/* White rounded rows inside Hero Card */}
-          <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1 flex-1">
+          {/* Prioritised alerts */}
+          <div className="divide-y divide-border max-h-[280px] overflow-y-auto pr-1 flex-1">
             {filteredAttention.length === 0 ? (
               <div className="p-8 rounded-lg bg-surface-raised text-center space-y-2">
                 <ShieldCheck className="w-8 h-8 mx-auto text-status-active" aria-hidden="true" />
                 <p className="text-[15px] leading-[22px] font-medium text-text">
-                  Zero open compliance or infrastructure alerts
+                  No open alerts
                 </p>
                 <p className="text-[13px] leading-[18px] text-muted">
-                  All tracked leases, licences, broadband plans, and CCTV nodes look healthy.
+                  There are no alerts in this view.
                 </p>
               </div>
             ) : (
-              filteredAttention.slice(0, 12).map((item) => (
+              filteredAttention.map((item) => (
                 <button
                   key={item.id}
                   type="button"
                   onClick={() => navigate(item.targetPath)}
-                  className="w-full p-3.5 sm:p-4 rounded-lg bg-surface-raised hover:bg-surface text-left flex items-center justify-between gap-3 transition-all duration-150 ease-out active:scale-[0.99] shadow-sm group"
+                  className="w-full py-3 px-1 hover:bg-surface-sunken text-left flex items-center justify-between gap-3 transition-all duration-150 ease-out active:scale-[0.99] group"
                 >
                   <div className="min-w-0 flex items-start gap-3">
-                    <span className="w-9 h-9 rounded-pill bg-accent-soft flex items-center justify-center shrink-0">
+                    <span className="w-9 h-9 rounded-md bg-accent-soft hidden sm:flex items-center justify-center shrink-0">
                       {item.category === 'COMPLIANCE' ? (
                         <FileWarning className="w-4 h-4 text-accent" aria-hidden="true" />
                       ) : item.id.startsWith('bb-') ? (
@@ -756,7 +781,7 @@ export const Dashboard: React.FC = () => {
                           {item.hubName}
                         </span>
                       </div>
-                      <p className="text-[13px] leading-[18px] text-muted mt-0.5 truncate">
+                      <p className="text-[13px] leading-[18px] text-muted mt-0.5 break-words">
                         {item.title} · {item.detail}
                       </p>
                     </div>
@@ -790,95 +815,14 @@ export const Dashboard: React.FC = () => {
           </div>
         </Card>
 
-        {/* Right Stack (5 cols): Status Donut & Hub Model Mix */}
-        <div className="lg:col-span-5 space-y-6 flex flex-col">
-          {/* Status Donut */}
-          <Card padded>
-            <div className="flex items-center justify-between pb-4 border-b border-border/70">
-              <h2 className="text-[20px] leading-[28px] font-medium text-text">
-                Hub Status Distribution
-              </h2>
-              <Badge variant="neutral">{statusSegments.total} total</Badge>
-            </div>
-
-            {statusSegments.total === 0 ? (
-              <p className="py-8 text-center text-[13px] text-muted">
-                No hub status records yet.
-              </p>
-            ) : (
-              <div className="pt-5 flex flex-col sm:flex-row items-center gap-6">
-                <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
-                  <svg viewBox="0 0 128 128" className="w-full h-full -rotate-90" role="img" aria-label="Hub status donut chart">
-                    <circle
-                      cx="64"
-                      cy="64"
-                      r={donutRadius}
-                      fill="none"
-                      stroke="var(--border)"
-                      strokeWidth="12"
-                    />
-                    {statusSegments.items.reduce<{ offset: number; nodes: React.ReactNode[] }>(
-                      (acc, seg) => {
-                        const length = (seg.count / statusSegments.total) * donutCircumference;
-                        const node =
-                          seg.count > 0 ? (
-                            <circle
-                              key={seg.key}
-                              cx="64"
-                              cy="64"
-                              r={donutRadius}
-                              fill="none"
-                              stroke={seg.color}
-                              strokeWidth="12"
-                              strokeDasharray={`${Math.max(length - 2, 1)} ${donutCircumference - Math.max(length - 2, 1)}`}
-                              strokeDashoffset={-acc.offset}
-                              strokeLinecap="round"
-                            />
-                          ) : null;
-                        return { offset: acc.offset + length, nodes: [...acc.nodes, node] };
-                      },
-                      { offset: 0, nodes: [] }
-                    ).nodes}
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
-                    <span className="text-[22px] leading-[26px] font-medium text-text tabular-nums">
-                      {statusSegments.total}
-                    </span>
-                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted">
-                      Hubs
-                    </span>
-                  </div>
-                </div>
-
-                <div className="w-full space-y-3">
-                  {statusSegments.items.map((seg) => (
-                    <div key={seg.key} className="flex items-center justify-between text-[13px] leading-[18px]">
-                      <div className="flex items-center gap-2.5 min-w-0">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full shrink-0"
-                          style={{ backgroundColor: seg.color }}
-                          aria-hidden="true"
-                        />
-                        <span className="text-text font-medium truncate">{seg.label}</span>
-                      </div>
-                      <div className="flex items-center gap-2 tabular-nums shrink-0">
-                        <span className="font-medium text-text">{seg.count}</span>
-                        <span className="text-muted text-[12px]">({seg.pct}%)</span>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </Card>
-
-          {/* Hub Model Mix */}
+        <div className="min-w-0 lg:col-span-5 flex flex-col">
+          {/* Hub models */}
           <Card padded className="flex-1">
             <div className="flex items-center justify-between pb-4 border-b border-border/70">
               <div className="flex items-center gap-2">
                 <Building2 className="w-4 h-4 text-accent" aria-hidden="true" />
                 <h2 className="text-[20px] leading-[28px] font-medium text-text">
-                  Hub Model Mix
+                  Hub models
                 </h2>
               </div>
               <span className="text-[12px] leading-[16px] text-muted">By facility count</span>
@@ -896,7 +840,7 @@ export const Dashboard: React.FC = () => {
                         <strong className="font-medium text-text">{m.count}</strong> hubs · {m.pct}% · {formatCurrency(m.rent)}/mo
                       </span>
                     </div>
-                    <div className="h-2.5 w-full rounded-pill bg-surface-raised overflow-hidden">
+                    <div className="h-2.5 w-full rounded-pill bg-surface-sunken overflow-hidden">
                       <div
                         className="h-full rounded-pill transition-all duration-320 ease-out"
                         style={{ width: `${Math.max(m.pct, 4)}%`, backgroundColor: m.color }}
@@ -910,16 +854,16 @@ export const Dashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Middle Row: Operating Bills Insights (6-mo rounded bars) + Live Finance Highlights */}
+      {/* Middle Row: Operating bills (6-mo rounded bars) + Financial summary */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card padded className="lg:col-span-7">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-border/70">
             <div>
               <h2 className="text-[20px] leading-[28px] font-medium text-text">
-                Operating Bills Insights
+                Operating bills
               </h2>
               <p className="text-[13px] leading-[18px] text-muted mt-0.5">
-                6-month rounded expense trend and category breakdown
+                Six-month trend and all-time categories
               </p>
             </div>
             <Button
@@ -1007,7 +951,7 @@ export const Dashboard: React.FC = () => {
                           {formatCurrency(c.amount)} · {c.pct}%
                         </span>
                       </div>
-                      <div className="h-2 w-full rounded-pill bg-surface-raised overflow-hidden">
+                      <div className="h-2 w-full rounded-pill bg-surface-sunken overflow-hidden">
                         <div
                           className="h-full rounded-pill"
                           style={{ width: `${Math.max(c.pct, 4)}%`, backgroundColor: c.color }}
@@ -1021,14 +965,14 @@ export const Dashboard: React.FC = () => {
           </div>
         </Card>
 
-        {/* Live Finance Highlights */}
+        {/* Financial summary */}
         <Card padded className="lg:col-span-5 flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between pb-4 border-b border-border/70">
               <div className="flex items-center gap-2">
                 <TrendingUp className="w-4 h-4 text-accent" aria-hidden="true" />
                 <h2 className="text-[20px] leading-[28px] font-medium text-text">
-                  Live Finance Highlights
+                  Financial summary
                 </h2>
               </div>
               {isAdmin && (
@@ -1088,13 +1032,13 @@ export const Dashboard: React.FC = () => {
         </Card>
       </section>
 
-      {/* Bottom Row: Hubs Snapshot Table + Recent Activity */}
+      {/* Bottom Row: Hubs Snapshot Table + Recent activity */}
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <Card className="lg:col-span-8 overflow-hidden flex flex-col">
           <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-5 lg:px-7 border-b border-border/70">
             <div>
               <h2 className="text-[20px] leading-[28px] font-medium text-text">
-                Hubs Network Snapshot
+                Hub directory
               </h2>
               <p className="text-[13px] leading-[18px] text-muted mt-0.5">
                 Showing {Math.min(filteredHubs.length, 8)} of {filteredHubs.length} matching hubs
@@ -1110,6 +1054,19 @@ export const Dashboard: React.FC = () => {
             </Button>
           </div>
 
+          <div className="flex flex-wrap gap-3 px-5 py-4">
+            <FilterChipGroup<HubFilterStatus>
+              value={hubStatusFilter} onChange={setHubStatusFilter}
+              options={[
+                { value: 'ALL', label: 'All', count: portfolioMetrics.total },
+                { value: 'ACTIVE', label: 'Active', count: portfolioMetrics.activeTotal },
+                { value: 'MAINT', label: 'Maintenance', count: portfolioMetrics.maint },
+                { value: 'PENDING', label: 'Pending', count: portfolioMetrics.yetToLive },
+              ]}
+            />
+            <Input type="search" value={quickQuery} onChange={e => setQuickQuery(e.target.value)}
+              placeholder="Search by hub, code or city" aria-label="Search hub directory" />
+          </div>
           {initialLoading ? (
             <div className="p-6">
               <TableSkeleton rows={5} cols={5} />
@@ -1186,13 +1143,13 @@ export const Dashboard: React.FC = () => {
           )}
         </Card>
 
-        {/* Recent Activity */}
+        {/* Recent activity */}
         <Card padded className="lg:col-span-4 flex flex-col">
           <div className="flex items-center justify-between pb-4 border-b border-border/70">
             <div className="flex items-center gap-2">
               <Activity className="w-4 h-4 text-accent" aria-hidden="true" />
               <h2 className="text-[20px] leading-[28px] font-medium text-text">
-                Recent Activity
+                Recent activity
               </h2>
             </div>
             <span className="text-[12px] leading-[16px] text-muted">Latest updates</span>
@@ -1229,22 +1186,7 @@ export const Dashboard: React.FC = () => {
           </div>
         </Card>
       </section>
-
-      {/* Docked Black Bottom Bar */}
-      <DockBar
-        label={currentMonthLabel}
-        summary={`${portfolioMetrics.activeTotal} Active Hubs · ${formatCurrency(portfolioMetrics.activeMonthlyRent)}/mo Rent`}
-        secondaryLabel={`${attentionItems.length} alerts open`}
-        secondaryAction={{
-          label: isAdmin ? 'Open Rent Ledger' : 'View Hubs',
-          onClick: () => navigate(isAdmin ? '/finance/rent' : '/hubs'),
-        }}
-        primaryAction={{
-          label: isAdmin ? 'Monthly Billing' : 'New Hub',
-          onClick: () => navigate(isAdmin ? '/rent-ledger' : '/hubs'),
-          icon: <ArrowRight className="w-4 h-4" aria-hidden="true" />,
-        }}
-      />
+      </>}
     </div>
   );
 };

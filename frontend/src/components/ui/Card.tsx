@@ -20,7 +20,7 @@ export const Card: React.FC<CardProps> = ({
 }) => {
   const variantClasses: Record<NonNullable<CardProps['variant']>, string> = {
     cream: 'bg-surface rounded-xl border border-border-ink shadow-card',
-    nested: 'bg-surface-raised rounded-lg border border-border-ink/80',
+    nested: 'bg-surface-sunken rounded-lg border border-transparent',
     hero: 'bg-hero rounded-xl border border-border-ink shadow-card',
     form: 'bg-surface-raised rounded-xl border border-border-ink shadow-card opacity-100',
   };
@@ -33,7 +33,7 @@ export const Card: React.FC<CardProps> = ({
           variantClasses[variant],
           highlighted && 'ring-2 ring-accent',
           hoverable && 'hover:-translate-y-0.5 hover:shadow-pop cursor-pointer',
-          padded && 'p-6 lg:p-7',
+          padded && 'p-5 lg:p-6',
           className
         )
       )}

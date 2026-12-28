@@ -18,7 +18,6 @@ import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import type { Godown, TaxInvoice, TaxInvoiceStateCode } from '../types';
 import {
-  COMMON_VENDOR_BANK,
   INVOICE_STATE_OPTIONS,
   INVOICE_STATE_TEMPLATES,
   buildDefaultLineDescription,
@@ -80,6 +79,10 @@ interface InvoiceFormState {
   vendorState: string;
   vendorPincode: string;
   vendorGstin: string;
+  panNumber: string;
+  bankName: string;
+  bankAccount: string;
+  ifscCode: string;
   amountBeforeTax: string;
   cgstPercent: string;
   cgstAmount: string;
@@ -147,6 +150,10 @@ function createInitialForm(
     vendorState: tpl.vendorState,
     vendorPincode: tpl.vendorPincode,
     vendorGstin: tpl.vendorGstin,
+    panNumber: '',
+    bankName: '',
+    bankAccount: '',
+    ifscCode: '',
     amountBeforeTax: baseRent > 0 ? String(baseRent) : '',
     cgstPercent: String(cgstPct),
     cgstAmount: baseRent > 0 ? cgstAmt.toFixed(2) : '0.00',
@@ -182,7 +189,11 @@ export const Invoice: React.FC = () => {
   );
   const [lineDescTouched, setLineDescTouched] = useState(false);
   const [taxManualOverride, setTaxManualOverride] = useState(false);
-  const [showAddressFields, setShowAddressFields] = useState(false);
+  const [showAddressFields, setShowAddressFields] = useState(true);
+  const previousInvoice = invoices.find(inv =>
+    inv.stateCode === formData.stateCode && inv.id !== editingId &&
+    (formData.hubId ? String(inv.hubId) === formData.hubId : inv.hubName === formData.hubName)
+  );
 
   // Filters for invoice ledger
   const [stateFilter, setStateFilter] = useState<'ALL' | TaxInvoiceStateCode>('ALL');
@@ -469,10 +480,10 @@ export const Invoice: React.FC = () => {
       totalGstAmount: Number(formData.totalGstAmount || 0),
       totalAmountAfterTax: Number(formData.totalAmountAfterTax || 0),
       grandTotalRounded: Number(formData.grandTotalRounded || 0),
-      panNumber: COMMON_VENDOR_BANK.panNumber,
-      bankName: COMMON_VENDOR_BANK.bankName,
-      bankAccount: COMMON_VENDOR_BANK.bankAccount,
-      ifscCode: COMMON_VENDOR_BANK.ifscCode,
+      panNumber: formData.panNumber,
+      bankName: formData.bankName,
+      bankAccount: formData.bankAccount,
+      ifscCode: formData.ifscCode,
       status: 'GENERATED',
     };
   }, [editingId, formData, nextNumbersByState]);
@@ -492,6 +503,16 @@ export const Invoice: React.FC = () => {
     }
     if (!formData.billDate) {
       toast('Please select a Bill Date', 'error');
+      return;
+    }
+
+    if ([
+      formData.billedToName, formData.billedToAddress, formData.billedToState,
+      formData.billedToPincode, formData.billedToGstin, formData.vendorName, formData.vendorAddress,
+      formData.vendorState, formData.vendorPincode, formData.vendorGstin,
+    ].some(value => !value.trim())) {
+      setShowAddressFields(true);
+      toast('Enter both names, addresses, states, PIN codes and GSTINs before saving.', 'error');
       return;
     }
 
@@ -521,6 +542,10 @@ export const Invoice: React.FC = () => {
         vendorState: formData.vendorState.trim(),
         vendorPincode: formData.vendorPincode.trim(),
         vendorGstin: formData.vendorGstin.trim(),
+        panNumber: formData.panNumber.trim(),
+        bankName: formData.bankName.trim(),
+        bankAccount: formData.bankAccount.trim(),
+        ifscCode: formData.ifscCode.trim(),
         amountBeforeTax: Number(formData.amountBeforeTax || 0),
         cgstPercent: Number(formData.cgstPercent || 0),
         cgstAmount: Number(formData.cgstAmount || 0),
@@ -593,6 +618,10 @@ export const Invoice: React.FC = () => {
       vendorState: inv.vendorState,
       vendorPincode: inv.vendorPincode,
       vendorGstin: inv.vendorGstin,
+      panNumber: inv.panNumber,
+      bankName: inv.bankName,
+      bankAccount: inv.bankAccount,
+      ifscCode: inv.ifscCode,
       amountBeforeTax: String(inv.amountBeforeTax),
       cgstPercent: String(inv.cgstPercent),
       cgstAmount: inv.cgstAmount.toFixed(2),
@@ -859,12 +888,32 @@ export const Invoice: React.FC = () => {
               )
             }
           >
-            {showAddressFields ? 'Hide State GST & Addresses' : 'View / Edit State GST & Addresses'}
+            {showAddressFields ? 'Hide billing details' : 'Show billing details'}
           </Button>
         </div>
 
         {showAddressFields && (
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5 p-4 rounded-lg bg-surface-sunken border border-border-ink/80">
+            {previousInvoice && (
+              <div className="lg:col-span-2 flex flex-wrap items-center gap-3">
+                <Button type="button" size="sm" variant="secondary" onClick={() => {
+                  const src = previousInvoice;
+                  setFormData(prev => ({
+                    ...prev,
+                    billedToName: src.billedToName, billedToAddress: src.billedToAddress,
+                    billedToState: src.billedToState, billedToPincode: src.billedToPincode,
+                    billedToGstin: src.billedToGstin, vendorName: src.vendorName,
+                    vendorAddress: src.vendorAddress, vendorState: src.vendorState,
+                    vendorPincode: src.vendorPincode, vendorGstin: src.vendorGstin,
+                    panNumber: src.panNumber, bankName: src.bankName,
+                    bankAccount: src.bankAccount, ifscCode: src.ifscCode,
+                  }));
+                }}>
+                  Copy details from {previousInvoice.invoiceNumber}
+                </Button>
+                <span className="text-xs text-muted">Replaces the billing and bank details below.</span>
+              </div>
+            )}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-[14px] font-medium text-text flex items-center gap-2">
@@ -957,6 +1006,17 @@ export const Invoice: React.FC = () => {
                   />
                 </FormField>
               </div>
+            </div>
+            <div className="lg:col-span-2 grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {([
+                ['panNumber', 'PAN', 30], ['bankName', 'Bank name', 120],
+                ['bankAccount', 'Account number', 60], ['ifscCode', 'IFSC', 30],
+              ] as const).map(([field, label, maxLength]) => (
+                <FormField key={field} label={label} htmlFor={field}>
+                  <Input id={field} autoComplete="off" maxLength={maxLength} value={formData[field]}
+                    onChange={e => setFormData(p => ({ ...p, [field]: e.target.value }))} />
+                </FormField>
+              ))}
             </div>
           </div>
         )}

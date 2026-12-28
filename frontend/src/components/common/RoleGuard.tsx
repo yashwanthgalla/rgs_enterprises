@@ -32,7 +32,7 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
     return <Navigate to="/" replace />;
   }
 
-  const userRole = (user.role || 'ADMIN').toUpperCase() as 'ADMIN' | 'MANAGER' | 'VIEWER';
+  const userRole = (user.role || 'VIEWER').toUpperCase() as 'ADMIN' | 'MANAGER' | 'VIEWER';
 
   if (!allowedRoles.includes(userRole)) {
     return (

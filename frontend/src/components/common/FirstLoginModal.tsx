@@ -22,7 +22,7 @@ import { authApi } from '../../services/api';
  * 8px grid, WCAG AA accessibility, and responsive full-screen sheet on mobile.
  */
 export const FirstLoginModal: React.FC = () => {
-  const { user, mustChangePassword, setMustChangePassword, updateUser, logout } = useAuth();
+  const { user, mustChangePassword, updateUser, logout } = useAuth();
   const { success } = useToast();
 
   // Accessibility IDs
@@ -60,7 +60,6 @@ export const FirstLoginModal: React.FC = () => {
 
   // Submission & network error states
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccessState, setIsSuccessState] = useState(false);
   const [networkError, setNetworkError] = useState<string | null>(null);
 
   // Avatar initials & display name
@@ -73,19 +72,6 @@ export const FirstLoginModal: React.FC = () => {
     }
     return displayName.slice(0, 2).toUpperCase();
   }, [displayName]);
-
-  // Sync state once if user loads after mount
-  const hasSyncedUserRef = useRef(false);
-  useEffect(() => {
-    if (hasSyncedUserRef.current || !user) return;
-    hasSyncedUserRef.current = true;
-    if (user.fullName || user.username) {
-      setUsername((prev) => prev || user.fullName || user.username);
-    }
-    if (user.email) {
-      setEmail((prev) => prev || user.email);
-    }
-  }, [user]);
 
   // Username syntax validation: 3-30 letters, numbers, spaces, underscores, dots, hyphens
   const isUsernameSyntaxValid = useMemo(() => {
@@ -229,23 +215,9 @@ export const FirstLoginModal: React.FC = () => {
         newPassword,
       });
 
-      if (res && (res as any).token) {
-        localStorage.setItem('token', (res as any).token);
-      }
+      updateUser(res);
 
-      updateUser({
-        username: username.trim(),
-        email: email.trim(),
-        mustChangePassword: false,
-      });
-
-      setIsSuccessState(true);
-
-      // Brief success animation before dismissing modal
-      setTimeout(() => {
-        setMustChangePassword(false);
-        success('Account set up successfully! Welcome to your dashboard.');
-      }, 750);
+      success('Your account is ready.');
     } catch (err: any) {
       const msg =
         err.response?.data?.message ||
@@ -563,9 +535,7 @@ export const FirstLoginModal: React.FC = () => {
                 type="submit"
                 disabled={!isFormValid}
                 className={`w-full h-[52px] rounded-pill font-medium text-[15px] flex items-center justify-center gap-2 transition-all duration-150 active:scale-[0.97] ${
-                  isSuccessState
-                    ? 'bg-status-active text-brand-contrast'
-                    : isFormValid
+                  isFormValid
                     ? 'bg-brand hover:bg-brand-hover active:bg-brand-pressed text-brand-contrast'
                     : 'bg-surface-sunken text-text-disabled cursor-not-allowed border border-border'
                 }`}
@@ -574,11 +544,6 @@ export const FirstLoginModal: React.FC = () => {
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
                     <span>Saving…</span>
-                  </>
-                ) : isSuccessState ? (
-                  <>
-                    <Check className="w-4 h-4" />
-                    <span>Saved! Entering dashboard…</span>
                   </>
                 ) : (
                   <>

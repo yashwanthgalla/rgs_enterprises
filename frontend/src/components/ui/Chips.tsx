@@ -25,9 +25,9 @@ export const Chip: React.FC<ChipProps> = ({
       aria-pressed={selected}
       className={twMerge(
         clsx(
-          'h-10 px-4 rounded-pill inline-flex items-center justify-center gap-2 text-[13px] leading-[18px] font-medium transition-all duration-150 ease-out select-none active:scale-[0.97] whitespace-nowrap touch-target-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent',
+          'h-9 px-3 rounded-md inline-flex items-center justify-center gap-2 text-[13px] leading-[18px] font-medium transition-all duration-150 ease-out select-none active:scale-[0.97] whitespace-nowrap touch-target-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent',
           selected
-            ? 'bg-brand text-brand-contrast border border-border-ink shadow-sm'
+            ? 'bg-brand-soft text-accent border border-transparent'
             : glass
               ? 'bg-surface-glass hover:bg-surface-raised text-text border border-border-ink/70 backdrop-blur-sm'
               : 'bg-surface-raised hover:bg-surface-sunken text-text border border-border-ink/80',
@@ -43,7 +43,7 @@ export const Chip: React.FC<ChipProps> = ({
           className={clsx(
             'inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-pill text-[11px] font-medium tabular-nums',
             selected
-              ? 'bg-brand-contrast/15 text-brand-contrast'
+              ? 'bg-surface-glass text-accent'
               : 'bg-surface-sunken text-muted'
           )}
         >

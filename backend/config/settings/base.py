@@ -6,7 +6,7 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
 load_dotenv(BASE_DIR / '.env')
 
-SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', 'django-insecure-default-change-in-production')
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY', '')
 DEBUG = False
 
 ALLOWED_HOSTS = [h.strip() for h in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,.vercel.app').split(',') if h.strip()]
@@ -98,17 +98,17 @@ REST_FRAMEWORK = {
 }
 
 # Cryptography & Security Keys
-FERNET_KEY = os.getenv('FERNET_KEY', 'Vv1b37ZJqgQ7K5f09e2O5-N7N8q2jR6_lU0Z2p8n4W8=')
-JWT_SECRET = os.getenv('JWT_SECRET', SECRET_KEY)
+FERNET_KEY = os.getenv('FERNET_KEY', '')
+JWT_SECRET = os.getenv('JWT_SECRET', '')
 JWT_EXPIRATION_HOURS = int(os.getenv('JWT_EXPIRATION_HOURS', '24'))
 
 # Brevo (Sendinblue) Email Settings
 BREVO_API_KEY = os.getenv('BREVO_API_KEY', '')
-BREVO_SENDER_EMAIL = os.getenv('BREVO_SENDER_EMAIL', 'rgsenterprise2026@gmail.com')
+BREVO_SENDER_EMAIL = os.getenv('BREVO_SENDER_EMAIL', '')
 BREVO_SENDER_NAME = os.getenv('BREVO_SENDER_NAME', 'RGS Enterprises Hub Management')
 BREVO_SMTP_SERVER = os.getenv('BREVO_SMTP_SERVER', 'smtp-relay.brevo.com')
 BREVO_SMTP_PORT = int(os.getenv('BREVO_SMTP_PORT', '587'))
-BREVO_SMTP_LOGIN = os.getenv('BREVO_SMTP_LOGIN', 'c106ae001@smtp-brevo.com')
+BREVO_SMTP_LOGIN = os.getenv('BREVO_SMTP_LOGIN', '')
 BREVO_SMTP_PASSWORD = os.getenv('BREVO_SMTP_KEY', '')
 
 # Supabase Storage Settings
@@ -117,7 +117,7 @@ SUPABASE_SERVICE_ROLE_KEY = os.getenv('SUPABASE_SERVICE_ROLE_KEY', '')
 SUPABASE_STORAGE_BUCKET = os.getenv('STORAGE_BUCKET', os.getenv('SUPABASE_STORAGE_BUCKET', 'godown-documents'))
 
 # CORS & CSRF Settings
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = [
     'accept',

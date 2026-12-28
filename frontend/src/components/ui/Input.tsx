@@ -50,7 +50,7 @@ export const FormField: React.FC<FormFieldProps> = ({
 };
 
 const baseFieldStyles =
-  'w-full px-4 text-[14px] leading-[20px] font-normal bg-surface-raised border border-border-ink text-text placeholder:text-faint outline-none transition-all duration-150 ease-out hover:border-border-ink focus:border-border-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-surface-sunken';
+  'w-full px-4 text-[14px] leading-[20px] font-normal bg-surface-raised border border-border-ink text-text placeholder:text-faint outline-none transition-all duration-150 ease-out hover:border-border-strong focus:border-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-surface-sunken';
 
 export interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   error?: boolean;
@@ -68,8 +68,8 @@ export const Input = React.forwardRef<HTMLInputElement, InputProps>(
         className={twMerge(
           clsx(
             baseFieldStyles,
-            'h-12 touch-target-md',
-            isPill ? 'rounded-pill' : 'rounded-[16px]',
+            'h-11 touch-target-md',
+            isPill ? 'rounded-[14px]' : 'rounded-md',
             error && 'border-status-danger focus:border-status-danger focus-visible:ring-status-danger',
             className
           )

@@ -246,19 +246,19 @@ const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     domain: 'operations',
-    label: 'Information',
+    label: 'Utilities',
     path: '/information',
     icon: Info,
     keywords: 'utilities bills',
     children: [
       {
-        label: 'Electricity Information',
+        label: 'Electricity',
         path: '/information/electricity',
         icon: Zap,
         keywords: 'power meter eb units',
       },
       {
-        label: 'WiFi Information',
+        label: 'Wi-Fi',
         path: '/information/wifi',
         icon: Wifi,
         keywords: 'broadband internet router isp',
@@ -267,14 +267,14 @@ const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     domain: 'operations',
-    label: 'Visualance',
+    label: 'Surveillance',
     path: '/visualance',
     icon: Video,
     keywords: 'cctv cameras nvr dvr surveillance',
   },
   {
     domain: 'operations',
-    label: 'Assets & Equipment',
+    label: 'Assets',
     path: '/assets',
     icon: Wrench,
     roles: ['ADMIN', 'MANAGER'],
@@ -282,7 +282,7 @@ const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     domain: 'operations',
-    label: 'Staff Directory',
+    label: 'Staff',
     path: '/staff',
     icon: Users,
     roles: ['ADMIN', 'MANAGER'],
@@ -321,7 +321,7 @@ export function AppSidebar() {
   const [activeResultIdx, setActiveResultIdx] = useState(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const userRole = (user?.role || 'ADMIN').toUpperCase();
+  const userRole = (user?.role || 'VIEWER').toUpperCase();
   const canAccessExecutive = isExecutiveMember(user);
 
   // Share query cache with Hubs page for live badge + Quick Jump search
@@ -532,9 +532,9 @@ export function AppSidebar() {
   const avatarInitial = displayName.charAt(0).toUpperCase() || 'A';
 
   return (
-    <Sidebar variant="floating" collapsible="icon">
+    <Sidebar variant="sidebar" collapsible="icon">
       {/* Brand Header */}
-      <SidebarHeader className="gap-2.5 border-b border-sidebar-border px-3.5 pt-3.5 pb-3 group-data-[collapsible=icon]:px-2">
+      <SidebarHeader className="gap-5 px-4 pt-5 pb-2 group-data-[collapsible=icon]:px-2">
         <div className="flex items-center justify-start gap-2 group-data-[collapsible=icon]:justify-center">
           <button
             type="button"
@@ -548,7 +548,7 @@ export function AppSidebar() {
             className="flex items-center gap-3 overflow-hidden text-left rounded-pill focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring group-data-[collapsible=icon]:justify-center"
             title={isCollapsedDesktop ? 'Expand sidebar' : 'Go to Dashboard'}
           >
-            <div className="relative w-10 h-10 rounded-pill overflow-hidden border border-white/25 shrink-0 bg-surface-raised">
+            <div className="relative w-10 h-10 rounded-md overflow-hidden border border-sidebar-border shrink-0 bg-surface-raised">
               <img
                 src="/2.jpeg"
                 alt="RGS Enterprises Logo"
@@ -556,11 +556,11 @@ export function AppSidebar() {
               />
             </div>
             <div className="overflow-hidden group-data-[collapsible=icon]:hidden">
-              <span className="block text-[14px] leading-[18px] font-semibold tracking-[-0.01em] text-sidebar-text truncate">
-                RGS ENTERPRISES
+              <span className="block text-[15px] leading-[20px] font-semibold tracking-[-0.02em] text-sidebar-text truncate">
+                RGS Enterprises
               </span>
-              <span className="block text-[11px] leading-[14px] text-sidebar-muted truncate">
-                Hub Operations Console
+              <span className="block text-[12px] leading-[16px] text-sidebar-muted truncate">
+                Hub management
               </span>
             </div>
           </button>
@@ -572,7 +572,7 @@ export function AppSidebar() {
             type="button"
             onClick={handleCollapsedSearchClick}
             aria-label="Quick jump search (Ctrl+K)"
-            className="mx-auto flex size-10 items-center justify-center rounded-pill border border-white/15 bg-white/10 text-sidebar-text/85 hover:bg-white/20 hover:text-sidebar-text transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+            className="mx-auto flex size-10 items-center justify-center rounded-pill border border-sidebar-border bg-surface-glass text-sidebar-text/85 hover:bg-sidebar-accent hover:text-sidebar-text transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
           >
             <Search className="w-4 h-4" />
           </button>
@@ -591,9 +591,9 @@ export function AppSidebar() {
                 setActiveResultIdx(0);
               }}
               onKeyDown={handleSearchKeyDown}
-              placeholder="Jump to page or hub..."
+              placeholder="Search"
               aria-label="Quick jump to page or hub"
-              className="h-9 w-full rounded-pill border border-white/25 bg-white/15 pl-8 pr-14 text-[12.5px] leading-[18px] text-sidebar-text placeholder:text-sidebar-muted outline-none transition-colors duration-150 focus:border-white/45 focus:bg-white/20"
+              className="h-9 w-full rounded-md border border-sidebar-border bg-surface-glass pl-8 pr-14 text-[12.5px] leading-[18px] text-sidebar-text placeholder:text-sidebar-muted outline-none transition-colors duration-150 focus:border-white/45 focus:bg-surface"
             />
             {searchQuery ? (
               <button
@@ -609,7 +609,7 @@ export function AppSidebar() {
                 <X className="w-3 h-3" />
               </button>
             ) : (
-              <kbd className="pointer-events-none absolute right-2 hidden sm:inline-flex items-center gap-0.5 rounded-pill border border-white/60 bg-sidebar-active-bg px-2 py-0.5 text-[10px] font-semibold tracking-tight text-sidebar-active-text shadow-sm">
+              <kbd className="pointer-events-none absolute right-2 hidden sm:inline-flex items-center gap-0.5 rounded-md border border-sidebar-border bg-surface px-2 py-0.5 text-[10px] font-semibold tracking-tight text-sidebar-muted">
                 Ctrl K
               </kbd>
             )}
@@ -635,7 +635,7 @@ export function AppSidebar() {
                       setSearchQuery('');
                       searchInputRef.current?.focus();
                     }}
-                    className="mt-2 inline-flex items-center gap-1 rounded-pill bg-white/15 px-3 py-1 text-[11.5px] font-medium text-sidebar-text hover:bg-white/25 transition-colors"
+                    className="mt-2 inline-flex items-center gap-1 rounded-pill bg-sidebar-accent px-3 py-1 text-[11.5px] font-medium text-sidebar-text hover:bg-white/25 transition-colors"
                   >
                     Clear filter
                   </button>
@@ -780,7 +780,7 @@ export function AppSidebar() {
                             aria-expanded={isCollapsedDesktop ? undefined : isGroupOpen}
                             className={
                               isGroupActive && !isCollapsedDesktop
-                                ? 'bg-white/15 text-sidebar-text font-medium'
+                                ? 'bg-sidebar-accent text-sidebar-text font-medium'
                                 : undefined
                             }
                           >
@@ -889,7 +889,7 @@ export function AppSidebar() {
                                       className={
                                         isActive
                                           ? 'static bg-sidebar-active-text/10 text-sidebar-active-text rounded-pill px-2 py-0.5 text-[11px] font-semibold'
-                                          : 'static bg-white/15 text-sidebar-text rounded-pill px-2 py-0.5 text-[11px] font-medium'
+                                          : 'static bg-sidebar-accent text-sidebar-text rounded-pill px-2 py-0.5 text-[11px] font-medium'
                                       }
                                     >
                                       {hubsList.length}
@@ -900,7 +900,7 @@ export function AppSidebar() {
                                       className={
                                         isActive
                                           ? 'ml-auto inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-pill font-medium bg-brand-soft text-text'
-                                          : 'ml-auto inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-pill font-medium bg-white/15 text-sidebar-text/80'
+                                          : 'ml-auto inline-flex items-center gap-1 text-[10px] px-2 py-0.5 rounded-pill font-medium bg-sidebar-accent text-sidebar-text/80'
                                       }
                                     >
                                       <Lock className="w-2.5 h-2.5" aria-hidden="true" />
@@ -932,7 +932,7 @@ export function AppSidebar() {
               type="button"
               onClick={() => navigateTo(userRole === 'ADMIN' ? '/settings' : '/')}
               aria-label={`${displayName} (${userRole})`}
-              className="relative w-10 h-10 rounded-pill border border-white/25 bg-sidebar-active-bg text-sidebar-active-text font-semibold text-[13px] flex items-center justify-center shrink-0 hover:scale-[1.03] transition-transform duration-150"
+              className="relative w-10 h-10 rounded-pill border border-sidebar-border bg-sidebar-active-bg text-sidebar-active-text font-semibold text-[13px] flex items-center justify-center shrink-0 hover:scale-[1.03] transition-transform duration-150"
             >
               {avatarInitial}
             </button>
@@ -941,15 +941,15 @@ export function AppSidebar() {
               type="button"
               onClick={handleLogout}
               aria-label="Sign Out"
-              className="w-10 h-10 touch-target-icon rounded-pill inline-flex items-center justify-center text-sidebar-text/75 hover:text-sidebar-text hover:bg-white/15 transition-all duration-150"
+              className="w-10 h-10 touch-target-icon rounded-pill inline-flex items-center justify-center text-sidebar-text/75 hover:text-sidebar-text hover:bg-sidebar-accent transition-all duration-150"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         ) : (
-          <div className="flex items-center justify-between gap-2 p-2.5 rounded-[18px] bg-white/10 border border-white/15">
+          <div className="flex items-center justify-between gap-2 p-2.5 rounded-[18px] bg-surface-glass border border-sidebar-border">
             <div className="flex items-center gap-2.5 overflow-hidden min-w-0">
-              <div className="relative w-9 h-9 rounded-pill border border-white/25 bg-sidebar-active-bg text-sidebar-active-text font-semibold text-[13px] flex items-center justify-center shrink-0">
+              <div className="relative w-9 h-9 rounded-pill border border-sidebar-border bg-sidebar-active-bg text-sidebar-active-text font-semibold text-[13px] flex items-center justify-center shrink-0">
                 {avatarInitial}
               </div>
               <div className="overflow-hidden min-w-0">
@@ -957,12 +957,10 @@ export function AppSidebar() {
                   {displayName}
                 </p>
                 <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="text-[11px] leading-[14px] text-sidebar-muted truncate">
-                    {user?.email || user?.username || 'admin'}
+                  <span className="text-[12px] leading-[16px] text-sidebar-muted truncate">
+                    {userRole.charAt(0) + userRole.slice(1).toLowerCase()}
                   </span>
-                  <span className="text-[9.5px] px-1.5 py-0.5 rounded-pill font-semibold uppercase tracking-wider bg-white/15 text-sidebar-text shrink-0">
-                    {userRole}
-                  </span>
+
                 </div>
               </div>
             </div>
@@ -973,7 +971,7 @@ export function AppSidebar() {
                 onClick={handleLogout}
                 title="Sign Out"
                 aria-label="Sign Out"
-                className="w-9 h-9 touch-target-icon rounded-pill inline-flex items-center justify-center text-sidebar-text/75 hover:text-sidebar-text hover:bg-white/15 transition-all duration-150"
+                className="w-9 h-9 touch-target-icon rounded-pill inline-flex items-center justify-center text-sidebar-text/75 hover:text-sidebar-text hover:bg-sidebar-accent transition-all duration-150"
               >
                 <LogOut className="w-4 h-4" />
               </button>

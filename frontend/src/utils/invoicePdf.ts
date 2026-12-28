@@ -245,7 +245,7 @@ export async function downloadTaxInvoicePdf(invoice: TaxInvoice): Promise<void> 
 
   // R04: [0: Billed To:] | [1: Flipkart India Private Limited] | [2] | [3] | [4] | [5]
   draw(xPos[0], y, colW[0], billedToRowH, 'Billed To:', { fontSize: 9.5, bold: true });
-  draw(xPos[1], y, colW[1], billedToRowH, invoice.billedToName || 'Flipkart India Private Limited', {
+  draw(xPos[1], y, colW[1], billedToRowH, invoice.billedToName || '', {
     bold: true,
     fontSize: 9.5,
   });
@@ -395,9 +395,9 @@ export async function downloadTaxInvoicePdf(invoice: TaxInvoice): Promise<void> 
 
   // R18-R21: Bank Details [col 0] + [col 1..3 (span 3)] shaded GRAY_BG; Signature box [col 4..5] WHITE over R18..R20 + GRAY_BG label in R21
   const bankDetails: Array<[string, string]> = [
-    ['PAN Number', invoice.panNumber || 'FLAPS7309C'],
-    ['Bank Name', invoice.bankName || 'CANARA BANK'],
-    ['Bank Account', invoice.bankAccount || '120042240312'],
+    ['PAN Number', invoice.panNumber || ''],
+    ['Bank Name', invoice.bankName || ''],
+    ['Bank Account', invoice.bankAccount || ''],
   ];
 
   // Draw merged blank white signature box spanning R18-R20 in col 4..5
@@ -417,7 +417,7 @@ export async function downloadTaxInvoicePdf(invoice: TaxInvoice): Promise<void> 
 
   // R21: IFSC Code | Value | Vendor Digital Signature (all shaded GRAY_BG)
   draw(xPos[0], y, colW[0], stdH, 'IFSC Code', { fill: GRAY_BG, bold: false, fontSize: 9.5 });
-  draw(xPos[1], y, bankValW, stdH, invoice.ifscCode || 'CNRB0008642', {
+  draw(xPos[1], y, bankValW, stdH, invoice.ifscCode || '', {
     fill: GRAY_BG,
     bold: true,
     align: 'center',

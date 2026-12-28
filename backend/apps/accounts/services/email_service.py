@@ -47,7 +47,7 @@ def send_otp_email(recipient_email: str, recipient_name: str, otp_code: str) -> 
             payload = {
                 "sender": {
                     "name": getattr(settings, 'BREVO_SENDER_NAME', 'RGS Enterprises'),
-                    "email": getattr(settings, 'BREVO_SENDER_EMAIL', 'rgsenterprise2026@gmail.com')
+                    "email": getattr(settings, 'BREVO_SENDER_EMAIL', '')
                 },
                 "to": [{"email": recipient_email, "name": recipient_name}],
                 "subject": subject,
@@ -72,7 +72,7 @@ def send_otp_email(recipient_email: str, recipient_name: str, otp_code: str) -> 
         try:
             msg = MIMEMultipart('alternative')
             msg['Subject'] = subject
-            msg['From'] = f"{getattr(settings, 'BREVO_SENDER_NAME', 'RGS Enterprises')} <{getattr(settings, 'BREVO_SENDER_EMAIL', 'rgsenterprise2026@gmail.com')}>"
+            msg['From'] = f"{getattr(settings, 'BREVO_SENDER_NAME', 'RGS Enterprises')} <{getattr(settings, 'BREVO_SENDER_EMAIL', '')}>"
             msg['To'] = recipient_email
             msg.attach(MIMEText(html_content, 'html'))
 

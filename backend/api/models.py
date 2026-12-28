@@ -30,10 +30,11 @@ class AppUser(models.Model):
 
 
 class Godown(models.Model):
+    owner = models.ForeignKey(AppUser, on_delete=models.PROTECT, null=True, related_name='+')
     id = models.BigAutoField(primary_key=True)
     name = models.CharField(max_length=200)
     erp_name = models.CharField(max_length=255, blank=True, null=True)
-    code = models.CharField(unique=True, max_length=50)
+    code = models.CharField(max_length=50)
     city = models.CharField(max_length=100)
     state = models.CharField(max_length=100)
     address = models.TextField()
@@ -93,6 +94,7 @@ class Godown(models.Model):
     class Meta:
         managed = False
         db_table = 'hubs'
+        unique_together = (('owner', 'code'),)
 
     def __str__(self):
         return f"{self.erp_name or self.name} ({self.code})"
@@ -199,6 +201,7 @@ class RentEntry(models.Model):
 
 
 class Asset(models.Model):
+    owner = models.ForeignKey(AppUser, on_delete=models.PROTECT, null=True, related_name='+')
     id = models.BigAutoField(primary_key=True)
     godown = models.ForeignKey(Godown, on_delete=models.SET_NULL, null=True, blank=True, related_name='assets', db_column='hub_id')
     name = models.CharField(max_length=200)
@@ -223,6 +226,7 @@ class Asset(models.Model):
 
 
 class Employee(models.Model):
+    owner = models.ForeignKey(AppUser, on_delete=models.PROTECT, null=True, related_name='+')
     id = models.BigAutoField(primary_key=True)
     godown = models.ForeignKey(Godown, on_delete=models.SET_NULL, blank=True, null=True, related_name='employees', db_column='hub_id')
     full_name = models.CharField(max_length=150)
@@ -246,7 +250,7 @@ class Employee(models.Model):
 
 class SalaryPayment(models.Model):
     id = models.BigAutoField(primary_key=True)
-    employee = models.ForeignKey(Employee, on_delete=models.DO_NOTHING, related_name='salary_payments')
+    employee = models.ForeignKey(Employee, on_delete=models.CASCADE, related_name='salary_payments')
     payment_month = models.CharField(max_length=7)
     amount = models.DecimalField(max_digits=14, decimal_places=2)
     payment_date = models.DateField(blank=True, null=True)
@@ -259,7 +263,7 @@ class SalaryPayment(models.Model):
 
     class Meta:
         managed = False
-        db_table = 'hub_staff'
+        db_table = 'hub_salary_payments'
         unique_together = (('employee', 'payment_month'),)
 
     def __str__(self):
@@ -294,11 +298,12 @@ class Expense(models.Model):
 
 
 class AppSettings(models.Model):
+    owner = models.OneToOneField(AppUser, on_delete=models.PROTECT, null=True, related_name='+')
     id = models.BigAutoField(primary_key=True)
     company_name = models.CharField(max_length=200, default='RGS ENTERPRISES')
     logo_url = models.TextField(blank=True, null=True)
     currency_symbol = models.CharField(max_length=10, default='₹')
-    contact_email = models.CharField(max_length=100, blank=True, null=True, default='rgsenterprise2026@gmail.com')
+    contact_email = models.CharField(max_length=100, blank=True, null=True, default=None)
     contact_phone = models.CharField(max_length=50, blank=True, null=True)
     updated_at = models.DateTimeField(default=timezone.now)
 
@@ -308,6 +313,7 @@ class AppSettings(models.Model):
 
 
 class TaxInvoice(models.Model):
+    owner = models.ForeignKey(AppUser, on_delete=models.PROTECT, null=True, related_name='+')
     id = models.BigAutoField(primary_key=True)
     hub = models.ForeignKey(Godown, on_delete=models.SET_NULL, null=True, blank=True, related_name='tax_invoices', db_column='hub_id')
     hub_name = models.CharField(max_length=255)
@@ -315,7 +321,7 @@ class TaxInvoice(models.Model):
     state_code = models.CharField(max_length=10)
     invoice_prefix = models.CharField(max_length=20)
     sequence_number = models.IntegerField()
-    invoice_number = models.CharField(max_length=50, unique=True)
+    invoice_number = models.CharField(max_length=50)
     billing_month = models.CharField(max_length=7)
     billing_period = models.CharField(max_length=80)
     bill_date = models.DateField()
@@ -324,7 +330,7 @@ class TaxInvoice(models.Model):
     notes = models.TextField(blank=True, null=True)
     hsn_code = models.CharField(max_length=30, default='998599')
 
-    billed_to_name = models.CharField(max_length=255, default='Flipkart India Private Limited')
+    billed_to_name = models.CharField(max_length=255, default='')
     billed_to_address = models.TextField()
     billed_to_state = models.CharField(max_length=100)
     billed_to_pincode = models.CharField(max_length=20)
@@ -347,10 +353,10 @@ class TaxInvoice(models.Model):
     total_amount_after_tax = models.DecimalField(max_digits=14, decimal_places=2, default=0)
     grand_total_rounded = models.DecimalField(max_digits=14, decimal_places=2, default=0)
 
-    pan_number = models.CharField(max_length=30, default='FLAPS7309C')
-    bank_name = models.CharField(max_length=120, default='CANARA BANK')
-    bank_account = models.CharField(max_length=60, default='120042240312')
-    ifsc_code = models.CharField(max_length=30, default='CNRB0008642')
+    pan_number = models.CharField(max_length=30, default='')
+    bank_name = models.CharField(max_length=120, default='')
+    bank_account = models.CharField(max_length=60, default='')
+    ifsc_code = models.CharField(max_length=30, default='')
     status = models.CharField(max_length=30, default='GENERATED')
 
     created_at = models.DateTimeField(default=timezone.now)
@@ -359,7 +365,20 @@ class TaxInvoice(models.Model):
     class Meta:
         managed = False
         db_table = 'tax_invoices'
+        unique_together = (('owner', 'invoice_number'),)
 
     def __str__(self):
         return f"{self.invoice_number} - {self.hub_name} ({self.billing_month})"
 
+
+
+class PasswordReset(models.Model):
+    user = models.OneToOneField(AppUser, primary_key=True, on_delete=models.CASCADE)
+    token_digest = models.CharField(max_length=64)
+    code_digest = models.CharField(max_length=64)
+    expires_at = models.DateTimeField()
+    attempts = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        managed = False
+        db_table = 'account_password_resets'

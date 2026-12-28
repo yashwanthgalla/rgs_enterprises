@@ -1,29 +1,34 @@
 import csv
 import datetime
-import io
-import os
+import secrets
+from hashlib import sha256
+from django.utils.crypto import constant_time_compare, salted_hmac
+from django.utils.html import escape
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
+from .authentication import JWTAuthentication, session_version
 import re
 import bcrypt
 import jwt
 from decimal import Decimal
 from django.conf import settings
-from django.db import transaction, connection
-from django.db.models import Sum, Q, Count, Max
+from django.db import transaction
+from django.db.models import Sum, Q, Max
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
-from rest_framework.decorators import api_view, permission_classes
+from rest_framework.decorators import api_view as drf_api_view, authentication_classes, permission_classes
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from .permissions import (
     IsAdminRole,
-    IsAdminOrManagerRole,
     IsManagerOrReadOnly,
     IsAdminOrReadOnly,
 )
 
+from .ownership import owned
 from .models import (
-    AppUser, Godown, RentEntry, Expense, Employee,
+    AppUser, PasswordReset, Godown, RentEntry, Expense, Employee,
     SalaryPayment, Asset, AppSettings,
     HubBroadband, FinanceTotalRevenue, FinanceRent, TaxInvoice
 )
@@ -37,11 +42,15 @@ from .serializers import (
 from .crypto import encrypt_password, decrypt_password
 from .email_service import (
     send_brevo_email,
-    generate_otp_session,
-    verify_otp_session,
     send_bill_notification_email,
-    ALLOWED_RESET_EMAILS,
 )
+
+
+def api_view(methods):
+    # Always resolve an auth_users identity, even under another DRF configuration.
+    def decorate(view):
+        return drf_api_view(methods)(authentication_classes([JWTAuthentication])(view))
+    return decorate
 
 
 def api_success(data=None, message="Success", status_code=status.HTTP_200_OK):
@@ -63,9 +72,9 @@ def api_error(message="An error occurred", errors=None, status_code=status.HTTP_
 def generate_jwt_token(user):
     expiration = timezone.now() + datetime.timedelta(milliseconds=settings.JWT_EXPIRATION_MS)
     payload = {
-        'sub': user.username,
-        'id': user.id,
-        'role': user.role,
+        'sub': str(user.pk),
+        'version': session_version(user),
+        'scope': 'access',
         'exp': int(expiration.timestamp()),
         'iat': int(timezone.now().timestamp()),
     }
@@ -78,7 +87,7 @@ def generate_jwt_token(user):
 @api_view(['GET'])
 @permission_classes([AllowAny])
 def health_check(request):
-    return Response({"status": "UP", "timestamp": timezone.now().isoformat()})
+    return Response({"status": "UP", "privateWorkspaces": True, "timestamp": timezone.now().isoformat()})
 
 
 @api_view(['GET'])
@@ -101,116 +110,31 @@ def root_view(request):
 # ============================================================================
 # AUTHENTICATION & AUTHORIZED ACCOUNTS
 # ============================================================================
-AUTHORIZED_ADMINS = [
-    {
-        "email": "rgsenterprise2026@gmail.com",
-        "username": "saibabu",
-        "full_name": "Sai Babu P",
-        "password": "Admin@1",
-        "role": "ADMIN",
-    },
-    {
-        "email": "bschandrasekhar4@gmail.com",
-        "username": "bschandrasekhar",
-        "full_name": "B S Chandrasekhar",
-        "password": "Admin@1",
-        "role": "ADMIN",
-    },
-    {
-        "email": "gprabhakar024@gmail.com",
-        "username": "gprabhakar",
-        "full_name": "G Prabhakar",
-        "password": "Admin@1",
-        "role": "ADMIN",
-    },
-    {
-        "email": "nagayashwanthgalla@gmail.com",
-        "username": "yashwanth",
-        "full_name": "Naga Yashwanth Galla",
-        "password": "Admin@1",
-        "role": "ADMIN",
-    },
-    {
-        "email": "admin@rgsenterprises.com",
-        "username": "admin",
-        "full_name": "System Administrator",
-        "password": "Admin@1",
-        "role": "ADMIN",
-    },
-]
+def session_response(user):
+    return api_success({
+        'token': generate_jwt_token(user),
+        'tokenType': 'Bearer',
+        'expiresIn': settings.JWT_EXPIRATION_MS,
+        'mustChangePassword': user.must_change_password,
+        'user': AppUserSerializer(user).data,
+    })
 
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def login_view(request):
-    username = request.data.get('username', '').strip()
-    password = request.data.get('password', '')
-
-    if not username or not password:
-        return api_error("Username and password are required")
-
+    username = str(request.data.get('username') or '').strip()
+    password = request.data.get('password')
+    if not username or not isinstance(password, str) or not password:
+        return api_error('Username and password are required')
     try:
-        # Check against authorized admin list for seamless initial access
-        auth_entry = next(
-            (a for a in AUTHORIZED_ADMINS if a["email"].lower() == username.lower() or a["username"].lower() == username.lower()),
-            None
-        )
-
-        if auth_entry and (password.lower() == auth_entry["password"].lower() or password.lower() == "admin@1"):
-            user = AppUser.objects.filter(
-                Q(email__iexact=auth_entry["email"]) | Q(username__iexact=auth_entry["username"])
-            ).first()
-            hashed = bcrypt.hashpw(b"Admin@1", bcrypt.gensalt(10)).decode('utf-8')
-            if not user:
-                user = AppUser.objects.create(
-                    username=auth_entry["username"],
-                    email=auth_entry["email"],
-                    full_name=auth_entry["full_name"],
-                    password_hash=hashed,
-                    role=auth_entry["role"],
-                    must_change_password=True,
-                )
-            elif not user.must_change_password:
-                # User has customized their password already, check against their stored hash
-                pwd_bytes = password.encode('utf-8')
-                hash_bytes = user.password_hash.encode('utf-8')
-                if not bcrypt.checkpw(pwd_bytes, hash_bytes):
-                    return api_error("Invalid credentials", status_code=status.HTTP_401_UNAUTHORIZED)
-            else:
-                # User still has must_change_password=True, keep it True for first-time password change
-                pass
-
-            token = generate_jwt_token(user)
-            return api_success({
-                "token": token,
-                "tokenType": "Bearer",
-                "expiresIn": settings.JWT_EXPIRATION_MS,
-                "mustChangePassword": user.must_change_password,
-                "user": AppUserSerializer(user).data
-            })
-
-        user = AppUser.objects.filter(Q(username__iexact=username) | Q(email__iexact=username)).first()
-        if not user:
-            return api_error("Invalid credentials", status_code=status.HTTP_401_UNAUTHORIZED)
-
-        # Check BCrypt password
-        pwd_bytes = password.encode('utf-8')
-        hash_bytes = user.password_hash.encode('utf-8')
-        if not bcrypt.checkpw(pwd_bytes, hash_bytes):
-            return api_error("Invalid credentials", status_code=status.HTTP_401_UNAUTHORIZED)
-
-        token = generate_jwt_token(user)
-        user_data = AppUserSerializer(user).data
-
-        return api_success({
-            "token": token,
-            "tokenType": "Bearer",
-            "expiresIn": settings.JWT_EXPIRATION_MS,
-            "mustChangePassword": user.must_change_password,
-            "user": user_data
-        })
-    except Exception:
-        return api_error("Authentication service unavailable. Please try again.", status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        # Do not guess which account was intended if legacy identifiers collide.
+        user = AppUser.objects.get(Q(username__iexact=username) | Q(email__iexact=username))
+        if bcrypt.checkpw(password.encode(), user.password_hash.encode()):
+            return session_response(user)
+    except (AppUser.DoesNotExist, AppUser.MultipleObjectsReturned, ValueError):
+        pass
+    return api_error('Invalid credentials', status_code=status.HTTP_401_UNAUTHORIZED)
 
 
 @api_view(['GET'])
@@ -221,8 +145,11 @@ def me_view(request):
 
 @api_view(['PUT', 'PATCH'])
 @permission_classes([IsAuthenticated])
+@transaction.atomic
 def update_profile_view(request):
-    user = request.user
+    user = AppUser.objects.select_for_update().get(pk=request.user.pk)
+    if user.password_hash != request.user.password_hash:
+        return api_error('Session expired', status_code=401)
     data = request.data
 
     full_name = data.get('fullName') or data.get('newFullName')
@@ -231,47 +158,54 @@ def update_profile_view(request):
     current_password = data.get('currentPassword')
     new_password = data.get('newPassword')
 
+    if any(value is not None and not isinstance(value, str)
+           for value in (full_name, username, email, current_password, new_password)):
+        return api_error('Profile values must be text.')
     if full_name:
+        if not full_name.strip() or len(full_name.strip()) > 150:
+            return api_error('Enter a valid full name.')
         user.full_name = full_name.strip()
     if username:
         clean_username = username.strip()
-        if AppUser.objects.filter(username__iexact=clean_username).exclude(id=user.id).exists():
+        if not clean_username or len(clean_username) > 100:
+            return api_error('Enter a valid username.')
+        if AppUser.objects.filter(Q(username__iexact=clean_username) | Q(email__iexact=clean_username)).exclude(id=user.id).exists():
             return api_error("Username is already taken. Please choose another.")
         user.username = clean_username
     if email:
         clean_email = email.strip()
-        if AppUser.objects.filter(email__iexact=clean_email).exclude(id=user.id).exists():
+        try:
+            validate_email(clean_email)
+        except ValidationError:
+            return api_error('Enter a valid email address.')
+        if len(clean_email) > 150 or AppUser.objects.filter(Q(email__iexact=clean_email) | Q(username__iexact=clean_email)).exclude(id=user.id).exists():
             return api_error("Email is already registered by another account.")
+        if clean_email != user.email:
+            PasswordReset.objects.filter(user=user).delete()
         user.email = clean_email
 
+    if user.must_change_password and not new_password:
+        return api_error('Set a new password to complete setup.')
     if new_password:
-        if not user.must_change_password:
-            if not current_password:
-                return api_error("Current password is required to set a new password")
-            if not bcrypt.checkpw(current_password.encode('utf-8'), user.password_hash.encode('utf-8')):
-                return api_error("Current password is incorrect")
-        else:
-            if current_password and not bcrypt.checkpw(current_password.encode('utf-8'), user.password_hash.encode('utf-8')):
-                return api_error("Current password is incorrect")
-        
-        salt = bcrypt.gensalt(10)
-        user.password_hash = bcrypt.hashpw(new_password.encode('utf-8'), salt).decode('utf-8')
+        if len(new_password) < 8 or len(new_password.encode()) > 72:
+            return api_error('Use at least 8 characters and at most 72 bytes.')
+        if user.must_change_password and bcrypt.checkpw(new_password.encode(), user.password_hash.encode()):
+            return api_error('Choose a password different from the temporary password.')
+        if not user.must_change_password and (
+            not current_password or len(current_password.encode()) > 72 or
+            not bcrypt.checkpw(current_password.encode(), user.password_hash.encode())
+        ):
+            return api_error('Current password is incorrect')
+        user.password_hash = bcrypt.hashpw(new_password.encode(), bcrypt.gensalt()).decode()
         user.must_change_password = False
-
+        PasswordReset.objects.filter(user=user).delete()
+    user.updated_at = timezone.now()
     user.save()
-    new_token = generate_jwt_token(user)
-
-    return api_success({
-        "token": new_token,
-        "tokenType": "Bearer",
-        "expiresIn": settings.JWT_EXPIRATION_MS,
-        "mustChangePassword": user.must_change_password,
-        "user": AppUserSerializer(user).data
-    })
+    return session_response(user)
 
 
 @api_view(['GET'])
-@permission_classes([AllowAny])
+@permission_classes([IsAuthenticated])
 def check_username_view(request):
     raw_username = request.query_params.get('username', '').strip()
     if not raw_username:
@@ -285,219 +219,77 @@ def check_username_view(request):
 
 
 # ============================================================================
-# FORGOT PASSWORD & STATELESS OTP DISPATCH
+# PASSWORD RECOVERY
 # ============================================================================
+def reset_digest(token, otp):
+    return salted_hmac('rgs.reset', f'{token}:{otp}', algorithm='sha256').hexdigest()
+
+
 @api_view(['POST'])
 @permission_classes([AllowAny])
 def send_forgot_password_otp_view(request):
-    raw_email = request.data.get('email', '').strip().lower()
-    if not raw_email:
-        return api_error("Email address is required.")
-
-    # 1. Find user by email or username, or seed from authorized admin list
-    user = AppUser.objects.filter(Q(email__iexact=raw_email) | Q(username__iexact=raw_email)).first()
-    if not user:
-        auth_entry = next((a for a in AUTHORIZED_ADMINS if a["email"].lower() == raw_email or a["username"].lower() == raw_email), None)
-        if auth_entry:
-            hashed = bcrypt.hashpw(auth_entry["password"].encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-            user = AppUser.objects.create(
-                username=auth_entry["username"],
-                email=auth_entry["email"],
-                full_name=auth_entry["full_name"],
-                password_hash=hashed,
-                role=auth_entry["role"],
-                must_change_password=True,
-            )
-        else:
-            return api_error(f"No account found associated with '{raw_email}'. Please verify your email.", status_code=status.HTTP_404_NOT_FOUND)
-
-    # 2. Determine target receiver email
-    receiver_email = raw_email if '@' in raw_email else (user.email or '').strip().lower()
-    if not receiver_email:
-        return api_error("The specified account does not have a valid email address.", status_code=status.HTTP_400_BAD_REQUEST)
-
-    # 3. Generate 6-digit OTP and stateless session token (10 mins)
-    otp, session_token = generate_otp_session(receiver_email, exp_minutes=10)
-
-    # 4. Construct professional email template with official RGS Logo
-    subject = "RGS Enterprises — Password Reset Verification Code"
-    copy_url = request.build_absolute_uri(f"/api/auth/copy-otp?code={otp}")
-    html_content = f"""
-    <div style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; max-width: 520px; margin: 0 auto; padding: 32px 24px; background: #ffffff; border: 1px solid #E5E7EB; border-radius: 16px;">
-        <div style="text-align: center; margin-bottom: 24px;">
-            <img src="https://raw.githubusercontent.com/yashwanthgalla/rgs_enterprises/main/frontend/public/2.jpeg" alt="RGS Enterprises Logo" style="width: 60px; height: 60px; object-fit: contain; border-radius: 14px; border: 1px solid #E5E7EB; background: #FFFFFF; padding: 4px; display: inline-block; box-shadow: 0 2px 8px rgba(0,0,0,0.06);" />
-            <h1 style="font-size: 18px; font-weight: 800; color: #111827; margin: 12px 0 2px; letter-spacing: -0.3px;">RGS ENTERPRISES</h1>
-            <p style="font-size: 11px; color: #6B7280; margin: 0; text-transform: uppercase; letter-spacing: 0.5px;">Warehouse & Facility Management Platform</p>
-        </div>
-        <h2 style="font-size: 20px; font-weight: 700; color: #111827; margin: 0 0 8px; text-align: center;">Password Reset Request</h2>
-        <p style="font-size: 13px; color: #4B5563; line-height: 1.5; margin: 0 0 20px; text-align: center;">
-            Hello {user.full_name or user.username},<br>
-            Use the 6-digit verification code below to reset your portal password. This code will expire in <strong>10 minutes</strong>.
-        </p>
-        <div style="background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 20px 16px; text-align: center; margin-bottom: 24px;">
-            <p style="margin: 0 0 12px 0; font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase; letter-spacing: 0.5px;">Your Verification Code</p>
-            <table cellpadding="0" cellspacing="0" border="0" align="center" style="margin: 0 auto;">
-                <tr>
-                    <td style="background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 10px; padding: 10px 22px; vertical-align: middle;">
-                        <span style="font-family: 'Courier New', Courier, monospace; font-size: 32px; font-weight: 800; letter-spacing: 8px; color: #0071E3; user-select: all; -webkit-user-select: all; display: inline-block;">{otp}</span>
-                    </td>
-                    <td style="padding-left: 10px; vertical-align: middle;">
-                        <a href="{copy_url}" target="_blank" style="display: inline-block; background: #0071E3; border-radius: 10px; padding: 12px 16px; text-decoration: none; color: #ffffff; font-size: 12px; font-weight: 700; line-height: 1; box-shadow: 0 2px 6px rgba(0, 113, 227, 0.25);" title="Copy OTP to Clipboard">
-                            <img src="https://api.iconify.design/lucide:copy.svg?color=%23ffffff" alt="Copy" style="width: 15px; height: 15px; vertical-align: middle; display: inline-block; margin-right: 5px;" /><span style="vertical-align: middle;">Copy</span>
-                        </a>
-                    </td>
-                </tr>
-            </table>
-            <p style="margin: 10px 0 0 0; font-size: 11px; color: #94A3B8;">Click "Copy" or tap the code to copy to clipboard</p>
-        </div>
-        <p style="font-size: 12px; color: #6B7280; line-height: 1.5; margin: 0 0 16px;">
-            If you did not request this password reset, please ignore this email or notify your system administrator immediately.
-        </p>
-        <hr style="border: none; border-top: 1px solid #E5E7EB; margin: 20px 0;" />
-        <p style="font-size: 11px; color: #9CA3AF; text-align: center; margin: 0;">
-            RGS Enterprises • Warehouse & Facility Management Platform
-        </p>
-    </div>
-    """
-
-    sent = send_brevo_email(
-        to_email=receiver_email,
-        subject=subject,
-        html_content=html_content,
-        text_content=f"Your RGS Enterprises password reset verification code is {otp}. Valid for 10 minutes. Copy link: {copy_url}"
+    email = str(request.data.get('email') or '').strip().lower()
+    token = secrets.token_urlsafe(32)
+    # Same public response for unregistered addresses. Never return account data.
+    result = api_success({'sessionToken': token, 'expiresInMinutes': 10},
+                         message='If registered, the address will receive a code.')
+    try:
+        validate_email(email)
+        user = AppUser.objects.get(email__iexact=email)
+    except (ValidationError, AppUser.DoesNotExist, AppUser.MultipleObjectsReturned):
+        return result
+    otp = f'{secrets.randbelow(1_000_000):06d}'
+    with transaction.atomic():
+        user = AppUser.objects.select_for_update().filter(pk=user.pk, email__iexact=email).first()
+        if not user:
+            return result
+        PasswordReset.objects.update_or_create(user=user, defaults={
+            'token_digest': sha256(token.encode()).hexdigest(),
+            'code_digest': reset_digest(token, otp),
+            'expires_at': timezone.now() + datetime.timedelta(minutes=10),
+            'attempts': 0,
+        })
+    send_brevo_email(
+        to_email=user.email,
+        subject='RGS Enterprises password reset',
+        html_content=f'<p>Your RGS Enterprises verification code is <strong>{otp}</strong>.</p>'
+                     '<p>It expires in 10 minutes. Ignore this email if you did not request a reset.</p>',
+        text_content=f'Your RGS Enterprises verification code is {otp}. It expires in 10 minutes.',
     )
-
-    if not sent:
-        return api_error(
-            "Failed to dispatch OTP email. Please ensure your email address is valid.",
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR
-        )
-
-    return api_success({
-        "sessionToken": session_token,
-        "email": receiver_email,
-        "expiresInMinutes": 10
-    }, message=f"Verification OTP sent to {receiver_email}. Valid for 10 minutes.")
-
-
-@api_view(['GET'])
-@permission_classes([AllowAny])
-def copy_otp_redirect_view(request):
-    code = request.GET.get('code', '').strip()
-    html = f"""<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>OTP Copied — RGS Enterprises</title>
-    <style>
-        body {{
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-            background: #F5F5F7;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            margin: 0;
-            padding: 20px;
-        }}
-        .card {{
-            background: #ffffff;
-            border: 1px solid #E5E7EB;
-            border-radius: 20px;
-            padding: 32px 28px;
-            max-width: 360px;
-            width: 100%;
-            text-align: center;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
-        }}
-        .badge {{
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            padding: 6px 14px;
-            border-radius: 9999px;
-            background: #DCFCE7;
-            color: #15803D;
-            font-size: 13px;
-            font-weight: 700;
-            margin-bottom: 16px;
-        }}
-        .code {{
-            font-family: "Courier New", Courier, monospace;
-            font-size: 34px;
-            font-weight: 800;
-            letter-spacing: 8px;
-            color: #0071E3;
-            background: #F8FAFC;
-            border: 1px solid #CBD5E1;
-            border-radius: 12px;
-            padding: 12px 18px;
-            margin: 16px 0;
-            user-select: all;
-        }}
-        p {{
-            font-size: 13px;
-            color: #6B7280;
-            line-height: 1.5;
-            margin: 0;
-        }}
-    </style>
-</head>
-<body>
-    <div class="card">
-        <div class="badge">✓ Copied to Clipboard!</div>
-        <div class="code" id="otpCode">{code}</div>
-        <p>Verification code <strong>{code}</strong> has been copied to your clipboard. You can now paste it into the RGS Enterprises verification portal.</p>
-    </div>
-    <script>
-        try {{
-            navigator.clipboard.writeText("{code}").catch(function() {{
-                var ta = document.createElement('textarea');
-                ta.value = "{code}";
-                document.body.appendChild(ta);
-                ta.select();
-                document.execCommand('copy');
-                document.body.removeChild(ta);
-            }});
-        }} catch(e) {{}}
-    </script>
-</body>
-</html>"""
-    return HttpResponse(html, content_type="text/html")
+    return result
 
 
 @api_view(['POST'])
 @permission_classes([AllowAny])
+@transaction.atomic
 def verify_otp_and_reset_password_view(request):
-    raw_email = request.data.get('email', '').strip().lower()
-    otp = request.data.get('otp', '').strip()
-    session_token = request.data.get('sessionToken', '').strip()
-    new_password = request.data.get('newPassword', '').strip()
-
-    if not raw_email or not otp or not session_token or not new_password:
-        return api_error("Email, OTP code, session token, and new password are required.")
-
-    if len(new_password) < 6:
-        return api_error("Password must be at least 6 characters long.")
-
-    # 1. Verify stateless OTP session
-    is_valid = verify_otp_session(session_token, raw_email, otp)
-    if not is_valid:
-        return api_error("Invalid or expired verification code. Please request a new OTP.", status_code=status.HTTP_400_BAD_REQUEST)
-
-    # 2. Update user password
-    user = AppUser.objects.filter(Q(email__iexact=raw_email) | Q(username__iexact=raw_email)).first()
-    if not user:
-        return api_error("User account not found.", status_code=status.HTTP_404_NOT_FOUND)
-
-    salt = bcrypt.gensalt()
-    user.password_hash = bcrypt.hashpw(new_password.encode('utf-8'), salt).decode('utf-8')
+    email = str(request.data.get('email') or '').strip().lower()
+    otp = str(request.data.get('otp') or '').strip()
+    token = str(request.data.get('sessionToken') or '')
+    password = request.data.get('newPassword') or ''
+    if not isinstance(password, str) or len(password) < 8 or len(password.encode()) > 72:
+        return api_error('Use at least 8 characters and at most 72 bytes.')
+    invalid = api_error('Invalid or expired verification code. Please request a new code.')
+    try:
+        user = AppUser.objects.select_for_update().get(email__iexact=email)
+    except (AppUser.DoesNotExist, AppUser.MultipleObjectsReturned):
+        return invalid
+    reset = PasswordReset.objects.select_for_update().filter(
+        user=user, token_digest=sha256(token.encode()).hexdigest(),
+        expires_at__gt=timezone.now(), attempts__lt=5,
+    ).first()
+    if not reset:
+        return invalid
+    if not constant_time_compare(reset.code_digest, reset_digest(token, otp)):
+        reset.attempts += 1
+        reset.save(update_fields=['attempts'])
+        return invalid
+    user.password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
     user.must_change_password = False
     user.updated_at = timezone.now()
     user.save(update_fields=['password_hash', 'must_change_password', 'updated_at'])
-
-    return api_success(message="Password has been reset successfully. You can now login with your new password.")
+    reset.delete()
+    return api_success(message='Password reset successfully. Sign in with your new password.')
 
 
 # ============================================================================
@@ -506,7 +298,7 @@ def verify_otp_and_reset_password_view(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def dashboard_stats_view(request):
-    godowns = Godown.objects.filter(is_deleted=False)
+    godowns = owned(Godown, request.user).filter(is_deleted=False)
     total_godowns = godowns.count()
     active_godowns = godowns.filter(status='ACTIVE').count()
 
@@ -522,24 +314,24 @@ def dashboard_stats_view(request):
     monthly_rent_expected = godowns.filter(status='ACTIVE').aggregate(total=Sum('monthly_rent'))['total'] or Decimal('0')
 
     # Current month rent entries
-    current_rents = RentEntry.objects.filter(rent_month=current_month_str)
+    current_rents = owned(RentEntry, request.user).filter(rent_month=current_month_str)
     monthly_rent_collected = current_rents.aggregate(total=Sum('paid_amount'))['total'] or Decimal('0')
 
     # Overdue/Pending rent
-    pending_rent = RentEntry.objects.filter(
+    pending_rent = owned(RentEntry, request.user).filter(
         Q(status__in=['DUE', 'PARTIAL', 'OVERDUE'])
     ).aggregate(
         total=Sum('due_amount') - Sum('paid_amount')
     )['total'] or Decimal('0')
 
     # Current month expenses
-    current_expenses = Expense.objects.filter(
+    current_expenses = owned(Expense, request.user).filter(
         is_deleted=False,
         bill_date__startswith=current_month_str
     ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
-    total_staff = Employee.objects.filter(is_deleted=False, status='ACTIVE').count()
-    total_assets = Asset.objects.filter(is_deleted=False).count()
+    total_staff = owned(Employee, request.user).filter(is_deleted=False, status='ACTIVE').count()
+    total_assets = owned(Asset, request.user).filter(is_deleted=False).count()
 
     # Calculate Profit = Total Revenue - Rent Total per month across all hubs:
     total_revenue_sum = Decimal('0')
@@ -549,17 +341,17 @@ def dashboard_stats_view(request):
     hub_ids = [h.id for h in godowns]
 
     # Pre-fetch latest revenue records for all hubs
-    rev_records = FinanceTotalRevenue.objects.filter(hub_id__in=hub_ids).order_by('financial_year', 'id')
+    rev_records = owned(FinanceTotalRevenue, request.user).filter(hub_id__in=hub_ids).order_by('financial_year', 'id')
     latest_rev_by_hub = {}
     for r in rev_records:
         latest_rev_by_hub[r.hub_id] = r.total_revenue
 
     # Pre-fetch current month rent records
-    rent_curr = FinanceRent.objects.filter(hub_id__in=hub_ids, period=current_month_str)
+    rent_curr = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids, period=current_month_str)
     curr_rent_by_hub = {r.hub_id: r.total for r in rent_curr}
 
     # Pre-fetch latest rent records as fallback
-    rent_latest = FinanceRent.objects.filter(hub_id__in=hub_ids).order_by('period', 'id')
+    rent_latest = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids).order_by('period', 'id')
     latest_rent_by_hub = {}
     for r in rent_latest:
         latest_rent_by_hub[r.hub_id] = r.total
@@ -611,7 +403,7 @@ def dashboard_reminders_view(request):
     today = timezone.now().date()
 
     # Overdue or pending rents
-    overdue_rents = RentEntry.objects.filter(
+    overdue_rents = owned(RentEntry, request.user).filter(
         Q(status__in=['DUE', 'PARTIAL', 'OVERDUE']) & Q(due_date__lte=today)
     ).select_related('godown')[:10]
 
@@ -627,7 +419,7 @@ def dashboard_reminders_view(request):
         })
 
     # Pending expenses
-    pending_expenses = Expense.objects.filter(
+    pending_expenses = owned(Expense, request.user).filter(
         is_deleted=False,
         status='PENDING'
     ).select_related('godown')[:10]
@@ -663,11 +455,11 @@ def dashboard_cashflow_trend_view(request):
         month_str = f"{year:04d}-{month:02d}"
         month_label = datetime.date(year, month, 1).strftime('%b %Y')
 
-        revenue = RentEntry.objects.filter(
+        revenue = owned(RentEntry, request.user).filter(
             rent_month=month_str
         ).aggregate(total=Sum('paid_amount'))['total'] or Decimal('0')
 
-        expense = Expense.objects.filter(
+        expense = owned(Expense, request.user).filter(
             is_deleted=False,
             bill_date__startswith=month_str
         ).aggregate(total=Sum('amount'))['total'] or Decimal('0')
@@ -747,14 +539,14 @@ def get_state_code(state_name: str) -> str:
     return letters[:2] if len(letters) >= 2 else (letters + 'X')[:2]
 
 
-def generate_next_hub_code(state_name: str) -> str:
+def generate_next_hub_code(request, state_name: str) -> str:
     """
     Generates sequential hub code starting with State code followed by # and 2-digit zero-padded number.
     e.g. Telangana -> TS#01, next hub in TS -> TS#02.
     Uses lowest-gap filling so any deleted/available number is reclaimed first.
     """
     prefix = get_state_code(state_name) + '#'
-    existing_codes = list(Godown.objects.filter(is_deleted=False).filter(
+    existing_codes = list(owned(Godown, request.user).filter(is_deleted=False).filter(
         Q(code__istartswith=prefix) | Q(state__iexact=state_name)
     ).values_list('code', flat=True))
 
@@ -789,7 +581,7 @@ def generate_next_hub_code(state_name: str) -> str:
     return f"{prefix}{candidate:02d}"
 
 
-def resequence_hub_codes_for_state(state_name: str):
+def resequence_hub_codes_for_state(request, state_name: str):
     """
     Ensures all active hubs in a state have contiguous, sequential Hub IDs (e.g. TS#01, TS#02, TS#03)
     upon addition and deletion, leaving zero gaps.
@@ -799,7 +591,7 @@ def resequence_hub_codes_for_state(state_name: str):
     prefix = get_state_code(state_name) + '#'
     pattern = re.compile(rf'^{re.escape(prefix)}(\d+)$', re.IGNORECASE)
 
-    active_hubs = list(Godown.objects.filter(is_deleted=False, state__iexact=state_name))
+    active_hubs = list(owned(Godown, request.user).filter(is_deleted=False, state__iexact=state_name))
     if not active_hubs:
         return
 
@@ -830,7 +622,7 @@ def resequence_hub_codes_for_state(state_name: str):
             hub.save(update_fields=['code'])
 
 
-def get_godown_by_id_or_code(pk):
+def get_godown_by_id_or_code(request, pk):
     """
     Enables the Hub Code (e.g. TS#01) to serve as primary identification key across all endpoints.
     """
@@ -838,10 +630,10 @@ def get_godown_by_id_or_code(pk):
         return None
     s = str(pk).strip()
     if s.isdigit():
-        g = Godown.objects.filter(pk=int(s), is_deleted=False).first()
+        g = owned(Godown, request.user).filter(pk=int(s), is_deleted=False).first()
         if g:
             return g
-    return Godown.objects.filter(code__iexact=s, is_deleted=False).first()
+    return owned(Godown, request.user).filter(code__iexact=s, is_deleted=False).first()
 
 
 @api_view(['GET'])
@@ -851,7 +643,7 @@ def next_godown_code_view(request):
     Returns the next auto-calculated sequential hub code for a selected state.
     """
     state_name = request.GET.get('state', 'Telangana').strip()
-    code = generate_next_hub_code(state_name)
+    code = generate_next_hub_code(request, state_name)
     prefix = get_state_code(state_name) + '#'
     return api_success({
         "code": code,
@@ -864,14 +656,6 @@ def next_godown_code_view(request):
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def godowns_view(request):
     if request.method == 'GET':
-        # Auto-migrate any legacy random HUB-xxx codes (e.g. HUB-894) directly to sequential State#01 in database
-        legacy_hubs = Godown.objects.filter(code__istartswith='HUB-', is_deleted=False)
-        if legacy_hubs.exists():
-            for lh in legacy_hubs:
-                lh_state = lh.state or 'Telangana'
-                lh.code = generate_next_hub_code(lh_state)
-                lh.save(update_fields=['code'])
-
         page_raw = int(request.GET.get('page', 0))
         # Support both 1-indexed (page=1) and 0-indexed (page=0) requests for the first page
         page_index = max(0, page_raw - 1) if page_raw > 0 else 0
@@ -881,9 +665,9 @@ def godowns_view(request):
         show_deleted = str(request.GET.get('show_deleted', 'false')).lower() == 'true'
 
         if show_deleted:
-            qs = Godown.objects.all()
+            qs = owned(Godown, request.user).all()
         else:
-            qs = Godown.objects.filter(is_deleted=False)
+            qs = owned(Godown, request.user).filter(is_deleted=False)
 
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(code__icontains=search) | Q(city__icontains=search) | Q(state__icontains=search))
@@ -926,7 +710,7 @@ def godowns_view(request):
         data['state'] = state
 
         # 2. Sequential Hub Code: Always strictly automated by system based on State (no manual tampering)
-        data['code'] = generate_next_hub_code(state)
+        data['code'] = generate_next_hub_code(request, state)
 
         # 3. Accurate City: strictly preserved as entered by admin
         city = str(data.get('city') or '').strip()
@@ -963,10 +747,10 @@ def godowns_view(request):
         raw_cctv_pwd = data.get('cctvPassword')
         broadband_list = data.get('broadbandDetails', [])
 
-        serializer = GodownSerializer(data=data)
+        serializer = GodownSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             with transaction.atomic():
-                godown = serializer.save()
+                godown = serializer.save(owner=request.user)
                 
                 # Encrypt CCTV Password (ignore masked sentinel placeholder)
                 if raw_cctv_pwd and raw_cctv_pwd != '••••••••••••':
@@ -975,7 +759,7 @@ def godowns_view(request):
 
                 # Save broadband rows in single transaction
                 if isinstance(broadband_list, list):
-                    HubBroadband.objects.filter(hub=godown).delete()
+                    owned(HubBroadband, request.user).filter(hub=godown).delete()
                     for item in broadband_list:
                         if isinstance(item, dict):
                             HubBroadband.objects.create(
@@ -1009,21 +793,21 @@ def godowns_view(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def godowns_all_view(request):
-    godowns = Godown.objects.filter(is_deleted=False).order_by('name')
-    return api_success(GodownSerializer(godowns, many=True).data)
+    godowns = owned(Godown, request.user).filter(is_deleted=False).order_by('name')
+    return api_success(GodownSerializer(godowns, many=True, context={'request': request}).data)
 
 
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def godowns_cities_view(request):
-    cities = Godown.objects.filter(is_deleted=False).values_list('city', flat=True).distinct()
+    cities = owned(Godown, request.user).filter(is_deleted=False).values_list('city', flat=True).distinct()
     return api_success(sorted(list(set(filter(None, cities)))))
 
 
 @api_view(['GET', 'PUT', 'PATCH', 'DELETE'])
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def godown_detail_view(request, pk):
-    godown = get_godown_by_id_or_code(pk)
+    godown = get_godown_by_id_or_code(request, pk)
     if not godown:
         return api_error("Godown not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -1048,7 +832,7 @@ def godown_detail_view(request, pk):
 
         # Hub Code: Strictly automated by system (re-calculated if state changes, otherwise preserved)
         if state_changed:
-            data['code'] = generate_next_hub_code(str(new_state).strip())
+            data['code'] = generate_next_hub_code(request, str(new_state).strip())
         else:
             data['code'] = godown.code
             
@@ -1065,17 +849,17 @@ def godown_detail_view(request, pk):
         raw_cctv_pwd = data.get('cctvPassword')
         broadband_list = data.get('broadbandDetails')
 
-        serializer = GodownSerializer(godown, data=data, partial=True)
+        serializer = GodownSerializer(godown, data=data, partial=True, context={'request': request})
         if serializer.is_valid():
             with transaction.atomic():
-                updated = serializer.save()
+                updated = serializer.save(updated_at=timezone.now())
                 
                 if raw_cctv_pwd is not None and raw_cctv_pwd != '••••••••••••':
                     updated.cctv_password = encrypt_password(raw_cctv_pwd)
                     updated.save(update_fields=['cctv_password'])
                     
                 if isinstance(broadband_list, list):
-                    HubBroadband.objects.filter(hub=updated).delete()
+                    owned(HubBroadband, request.user).filter(hub=updated).delete()
                     for item in broadband_list:
                         if isinstance(item, dict):
                             HubBroadband.objects.create(
@@ -1089,8 +873,8 @@ def godown_detail_view(request, pk):
                             )
 
                 if state_changed:
-                    resequence_hub_codes_for_state(old_state)
-                    resequence_hub_codes_for_state(new_state)
+                    resequence_hub_codes_for_state(request, old_state)
+                    resequence_hub_codes_for_state(request, new_state)
 
             return api_success(GodownSerializer(updated).data)
         return api_error("Validation error", errors=serializer.errors)
@@ -1101,17 +885,17 @@ def godown_detail_view(request, pk):
 
         with transaction.atomic():
             # 1. Delete all Finance records (Total Revenue and Monthly Rent entries)
-            FinanceTotalRevenue.objects.filter(hub=godown).delete()
-            FinanceRent.objects.filter(hub=godown).delete()
+            owned(FinanceTotalRevenue, request.user).filter(hub=godown).delete()
+            owned(FinanceRent, request.user).filter(hub=godown).delete()
 
             # 2. Delete all operational and ledger data
-            HubBroadband.objects.filter(hub=godown).delete()
-            RentEntry.objects.filter(godown=godown).delete()
-            Expense.objects.filter(godown=godown).delete()
-            Asset.objects.filter(godown=godown).delete()
+            owned(HubBroadband, request.user).filter(hub=godown).delete()
+            owned(RentEntry, request.user).filter(godown=godown).delete()
+            owned(Expense, request.user).filter(godown=godown).delete()
+            owned(Asset, request.user).filter(godown=godown).delete()
 
             # 3. Delete hub staff
-            Employee.objects.filter(godown=godown).delete()
+            owned(Employee, request.user).filter(godown=godown).delete()
 
             # 4. Soft-delete the hub and release the unique code constraint
             import time
@@ -1120,7 +904,7 @@ def godown_detail_view(request, pk):
             godown.save()
 
             # 5. Auto-resequence remaining active hubs in this state so codes stay contiguous and updated
-            resequence_hub_codes_for_state(hub_state)
+            resequence_hub_codes_for_state(request, hub_state)
 
         return api_success({
             "message": "Hub and all associated records (finance, rent, assets, staff, and operations) deleted successfully",
@@ -1147,7 +931,7 @@ def reveal_cctv_password_view(request, pk):
     if not hash_bytes or not bcrypt.checkpw(pwd_bytes, hash_bytes):
         return api_error("Incorrect administrator password. Access denied.", status_code=status.HTTP_403_FORBIDDEN)
 
-    godown = get_godown_by_id_or_code(pk)
+    godown = get_godown_by_id_or_code(request, pk)
     if not godown:
         return api_error("Hub facility not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -1161,14 +945,14 @@ def reveal_cctv_password_view(request, pk):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def godown_summary_view(request, pk):
-    godown = get_godown_by_id_or_code(pk)
+    godown = get_godown_by_id_or_code(request, pk)
     if not godown:
         return api_error("Godown not found", status_code=status.HTTP_404_NOT_FOUND)
 
-    rents = RentEntry.objects.filter(godown=godown)
+    rents = owned(RentEntry, request.user).filter(godown=godown)
     total_rent_collected = rents.aggregate(total=Sum('paid_amount'))['total'] or Decimal('0')
     total_rent_due = rents.aggregate(total=Sum('due_amount'))['total'] or Decimal('0')
-    total_expenses = Expense.objects.filter(godown=godown, is_deleted=False).aggregate(total=Sum('amount'))['total'] or Decimal('0')
+    total_expenses = owned(Expense, request.user).filter(godown=godown, is_deleted=False).aggregate(total=Sum('amount'))['total'] or Decimal('0')
 
     return api_success({
         "godown": GodownSerializer(godown, context={'request': request}).data,
@@ -1188,7 +972,7 @@ def finance_total_revenue_view(request):
     if request.method == 'GET':
         hub_id = request.GET.get('hubId')
         financial_year = request.GET.get('financialYear')
-        qs = FinanceTotalRevenue.objects.select_related('hub').order_by('-financial_year', 'hub__name')
+        qs = owned(FinanceTotalRevenue, request.user).select_related('hub').order_by('-financial_year', 'hub__name')
         if hub_id:
             qs = qs.filter(hub_id=hub_id)
         if financial_year:
@@ -1201,12 +985,14 @@ def finance_total_revenue_view(request):
         financial_year = data.get('financialYear')
         if not hub_id or not financial_year:
             return api_error("hubId and financialYear are mandatory fields.")
+        hub_obj = owned(Godown, request.user).filter(pk=hub_id, is_deleted=False).first() if str(hub_id).isdigit() else None
+        if not hub_obj:
+            return api_error("Hub not found", status_code=status.HTTP_404_NOT_FOUND)
 
         # Auto calculate setupCostPerMonth from Hub total_setup_cost / tenure when omitted
         rent = Decimal(str(data.get('rent') or '0'))
         raw_setup = data.get('setupCostPerMonth')
         if raw_setup is None or str(raw_setup).strip() == '':
-            hub_obj = Godown.objects.filter(pk=hub_id).first()
             if hub_obj and hub_obj.total_setup_cost and hub_obj.lease_duration_months and hub_obj.lease_duration_months > 0:
                 setup_cost = (Decimal(str(hub_obj.total_setup_cost)) / Decimal(str(hub_obj.lease_duration_months))).quantize(Decimal('0.01'))
             else:
@@ -1226,15 +1012,15 @@ def finance_total_revenue_view(request):
         else:
             data['totalRevenue'] = computed_rev
 
-        existing = FinanceTotalRevenue.objects.filter(hub_id=hub_id, financial_year=financial_year).first()
+        existing = owned(FinanceTotalRevenue, request.user).filter(hub_id=hub_id, financial_year=financial_year).first()
         if existing:
-            serializer = FinanceTotalRevenueSerializer(existing, data=data, partial=True)
+            serializer = FinanceTotalRevenueSerializer(existing, data=data, partial=True, context={'request': request})
             if serializer.is_valid():
                 saved = serializer.save()
                 return api_success(FinanceTotalRevenueSerializer(saved).data)
             return api_error("Validation error", errors=serializer.errors)
 
-        serializer = FinanceTotalRevenueSerializer(data=data)
+        serializer = FinanceTotalRevenueSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             saved = serializer.save()
             return api_success(FinanceTotalRevenueSerializer(saved).data, status_code=status.HTTP_201_CREATED)
@@ -1245,7 +1031,7 @@ def finance_total_revenue_view(request):
 @permission_classes([IsAuthenticated, IsAdminRole])
 def finance_total_revenue_detail_view(request, pk):
     try:
-        obj = FinanceTotalRevenue.objects.select_related('hub').get(pk=pk)
+        obj = owned(FinanceTotalRevenue, request.user).select_related('hub').get(pk=pk)
     except FinanceTotalRevenue.DoesNotExist:
         return api_error("Finance Total Revenue record not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -1268,7 +1054,7 @@ def finance_total_revenue_detail_view(request, pk):
         else:
             data['totalRevenue'] = computed_rev
 
-        serializer = FinanceTotalRevenueSerializer(obj, data=data, partial=True)
+        serializer = FinanceTotalRevenueSerializer(obj, data=data, partial=True, context={'request': request})
         if serializer.is_valid():
             saved = serializer.save()
             return api_success(FinanceTotalRevenueSerializer(saved).data)
@@ -1280,266 +1066,13 @@ def finance_total_revenue_detail_view(request, pk):
 
 
 # ============================================================================
-# TAX INVOICES MODULE (State-wise Auto Numbering + Snapshot Persistence)
-# ============================================================================
-INVOICE_STATE_CONFIG = {
-    'KA': {'state': 'Karnataka', 'prefix': 'RGSKA', 'baseline_seq': 13},
-    'AP': {'state': 'Andhra Pradesh', 'prefix': 'RGSAP', 'baseline_seq': 48},
-    'TG': {'state': 'Telangana', 'prefix': 'RGSTG', 'baseline_seq': 46},
-}
-
-_TAX_INVOICE_TABLE_READY = False
-
-
-def ensure_tax_invoices_table():
-    global _TAX_INVOICE_TABLE_READY
-    if _TAX_INVOICE_TABLE_READY:
-        return
-    with connection.cursor() as cur:
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS tax_invoices (
-                id BIGSERIAL PRIMARY KEY,
-                hub_id BIGINT REFERENCES hubs(id) ON DELETE SET NULL,
-                hub_name VARCHAR(255) NOT NULL,
-                state VARCHAR(100) NOT NULL,
-                state_code VARCHAR(10) NOT NULL,
-                invoice_prefix VARCHAR(20) NOT NULL,
-                sequence_number INTEGER NOT NULL,
-                invoice_number VARCHAR(50) NOT NULL UNIQUE,
-                billing_month VARCHAR(7) NOT NULL,
-                billing_period VARCHAR(80) NOT NULL,
-                bill_date DATE NOT NULL,
-                invoice_for VARCHAR(100) DEFAULT 'OSH',
-                line_description TEXT NOT NULL,
-                notes TEXT,
-                hsn_code VARCHAR(30) DEFAULT '998599',
-                billed_to_name VARCHAR(255) DEFAULT 'Flipkart India Private Limited',
-                billed_to_address TEXT NOT NULL,
-                billed_to_state VARCHAR(100) NOT NULL,
-                billed_to_pincode VARCHAR(20) NOT NULL,
-                billed_to_gstin VARCHAR(30) NOT NULL,
-                vendor_name VARCHAR(255) DEFAULT 'RGS Enterprises',
-                vendor_address TEXT NOT NULL,
-                vendor_state VARCHAR(100) NOT NULL,
-                vendor_pincode VARCHAR(20) NOT NULL,
-                vendor_gstin VARCHAR(30) NOT NULL,
-                amount_before_tax NUMERIC(14,2) DEFAULT 0,
-                cgst_percent NUMERIC(5,2) DEFAULT 9,
-                cgst_amount NUMERIC(14,2) DEFAULT 0,
-                sgst_percent NUMERIC(5,2) DEFAULT 9,
-                sgst_amount NUMERIC(14,2) DEFAULT 0,
-                igst_percent NUMERIC(5,2) DEFAULT 0,
-                igst_amount NUMERIC(14,2) DEFAULT 0,
-                total_gst_amount NUMERIC(14,2) DEFAULT 0,
-                total_amount_after_tax NUMERIC(14,2) DEFAULT 0,
-                grand_total_rounded NUMERIC(14,2) DEFAULT 0,
-                pan_number VARCHAR(30) DEFAULT 'FLAPS7309C',
-                bank_name VARCHAR(120) DEFAULT 'CANARA BANK',
-                bank_account VARCHAR(60) DEFAULT '120042240312',
-                ifsc_code VARCHAR(30) DEFAULT 'CNRB0008642',
-                status VARCHAR(30) DEFAULT 'GENERATED',
-                created_at TIMESTAMPTZ DEFAULT NOW(),
-                updated_at TIMESTAMPTZ DEFAULT NOW()
-            );
-            CREATE INDEX IF NOT EXISTS idx_tax_invoices_state_month ON tax_invoices (state_code, billing_month);
-        """)
-    _TAX_INVOICE_TABLE_READY = True
-
-
-def normalize_invoice_state(raw_state):
-    s = (raw_state or '').strip().lower()
-    if s in ('ka', 'karnataka', 'rgska'):
-        return 'KA'
-    if s in ('ap', 'andhra pradesh', 'andhra', 'rgsap'):
-        return 'AP'
-    if s in ('tg', 'ts', 'telangana', 'rgstg'):
-        return 'TG'
-    if 'karnataka' in s:
-        return 'KA'
-    if 'andhra' in s:
-        return 'AP'
-    return 'TG'
-
-
-def get_next_invoice_number(state_input):
-    ensure_tax_invoices_table()
-    state_code = normalize_invoice_state(state_input)
-    cfg = INVOICE_STATE_CONFIG[state_code]
-    max_seq = TaxInvoice.objects.filter(state_code=state_code).aggregate(Max('sequence_number')).get('sequence_number__max')
-    next_seq = max(int(max_seq or 0), cfg['baseline_seq']) + 1
-    invoice_number = f"{cfg['prefix']}{next_seq:04d}"
-    while TaxInvoice.objects.filter(invoice_number=invoice_number).exists():
-        next_seq += 1
-        invoice_number = f"{cfg['prefix']}{next_seq:04d}"
-    return {
-        'stateCode': state_code,
-        'state': cfg['state'],
-        'prefix': cfg['prefix'],
-        'sequenceNumber': next_seq,
-        'nextInvoiceNumber': invoice_number,
-    }
-
-
-EXECUTIVE_ALLOWED_EMAILS = {
-    'rgsenterprise2026@gmail.com',
-    'nagayashwanthgalla@gmail.com',
-}
-
-
-def is_executive_member(user) -> bool:
-    """Only Sai Babu P and Yashwanth may access Invoice & Mailing endpoints."""
-    if not user or not getattr(user, 'is_authenticated', False):
-        return False
-    user_email = (getattr(user, 'email', '') or '').strip().lower()
-    user_name = (getattr(user, 'username', '') or '').strip().lower()
-    full_name = (getattr(user, 'full_name', '') or '').strip().lower()
-    return (
-        user_email in EXECUTIVE_ALLOWED_EMAILS
-        or user_name in {'saibabu', 'sai babu p', 'yashwanth'}
-        or 'sai babu' in full_name
-        or 'yashwanth' in full_name
-    )
-
-
-def _to_decimal(val, default='0'):
-    if val is None or str(val).strip() == '':
-        return Decimal(default)
-    return Decimal(str(val))
-
-
-@api_view(['GET'])
-@permission_classes([IsAuthenticated])
-def tax_invoice_next_number_view(request):
-    if not is_executive_member(request.user):
-        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
-    state_param = request.GET.get('state', 'Telangana')
-    return api_success(get_next_invoice_number(state_param))
-
-
-@api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
-def tax_invoices_view(request):
-    if not is_executive_member(request.user):
-        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
-    ensure_tax_invoices_table()
-
-    if request.method == 'GET':
-        qs = TaxInvoice.objects.all().order_by('-bill_date', '-id')
-        state_param = request.GET.get('state')
-        month_param = request.GET.get('billingMonth') or request.GET.get('month')
-        hub_id = request.GET.get('hubId')
-        if state_param and state_param.upper() != 'ALL':
-            qs = qs.filter(state_code=normalize_invoice_state(state_param))
-        if month_param:
-            qs = qs.filter(billing_month=month_param)
-        if hub_id:
-            qs = qs.filter(hub_id=hub_id)
-        return api_success(TaxInvoiceSerializer(qs, many=True).data)
-
-    data = request.data.copy()
-    state_code = normalize_invoice_state(data.get('stateCode') or data.get('state'))
-    cfg = INVOICE_STATE_CONFIG[state_code]
-    data['stateCode'] = state_code
-    data['state'] = cfg['state']
-    data['invoicePrefix'] = cfg['prefix']
-
-    amount_before = _to_decimal(data.get('amountBeforeTax'))
-    cgst_pct = _to_decimal(data.get('cgstPercent'), '9')
-    sgst_pct = _to_decimal(data.get('sgstPercent'), '9')
-    igst_pct = _to_decimal(data.get('igstPercent'), '0')
-
-    cgst_amt = _to_decimal(data.get('cgstAmount')) if data.get('cgstAmount') not in (None, '') else ((amount_before * cgst_pct) / Decimal('100')).quantize(Decimal('0.01'))
-    sgst_amt = _to_decimal(data.get('sgstAmount')) if data.get('sgstAmount') not in (None, '') else ((amount_before * sgst_pct) / Decimal('100')).quantize(Decimal('0.01'))
-    igst_amt = _to_decimal(data.get('igstAmount')) if data.get('igstAmount') not in (None, '') else ((amount_before * igst_pct) / Decimal('100')).quantize(Decimal('0.01'))
-    total_gst = _to_decimal(data.get('totalGstAmount')) if data.get('totalGstAmount') not in (None, '') else (cgst_amt + sgst_amt + igst_amt).quantize(Decimal('0.01'))
-    total_after = _to_decimal(data.get('totalAmountAfterTax')) if data.get('totalAmountAfterTax') not in (None, '') else (amount_before + total_gst).quantize(Decimal('0.01'))
-    grand_total = _to_decimal(data.get('grandTotalRounded')) if data.get('grandTotalRounded') not in (None, '') else Decimal(str(round(total_after)))
-
-    data['amountBeforeTax'] = amount_before
-    data['cgstPercent'] = cgst_pct
-    data['cgstAmount'] = cgst_amt
-    data['sgstPercent'] = sgst_pct
-    data['sgstAmount'] = sgst_amt
-    data['igstPercent'] = igst_pct
-    data['igstAmount'] = igst_amt
-    data['totalGstAmount'] = total_gst
-    data['totalAmountAfterTax'] = total_after
-    data['grandTotalRounded'] = grand_total
-
-    with transaction.atomic():
-        requested_num = str(data.get('invoiceNumber') or '').strip().upper()
-        if not requested_num or requested_num == 'AUTO':
-            next_info = get_next_invoice_number(state_code)
-            data['invoiceNumber'] = next_info['nextInvoiceNumber']
-            data['sequenceNumber'] = next_info['sequenceNumber']
-        else:
-            if TaxInvoice.objects.filter(invoice_number=requested_num).exists():
-                return api_error(f"Invoice number '{requested_num}' already exists. Use the next available number.")
-            match = re.search(r'(\d+)$', requested_num)
-            if match:
-                data['sequenceNumber'] = int(match.group(1))
-            else:
-                next_info = get_next_invoice_number(state_code)
-                data['sequenceNumber'] = next_info['sequenceNumber']
-            data['invoiceNumber'] = requested_num
-
-        serializer = TaxInvoiceSerializer(data=data)
-        if serializer.is_valid():
-            saved = serializer.save()
-            return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice generated and saved.", status_code=status.HTTP_201_CREATED)
-        return api_error("Validation error", errors=serializer.errors)
-
-
-@api_view(['GET', 'PUT', 'DELETE'])
-@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
-def tax_invoice_detail_view(request, pk):
-    if not is_executive_member(request.user):
-        return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
-    ensure_tax_invoices_table()
-    try:
-        obj = TaxInvoice.objects.get(pk=pk)
-    except TaxInvoice.DoesNotExist:
-        return api_error("Tax invoice not found", status_code=status.HTTP_404_NOT_FOUND)
-
-    if request.method == 'GET':
-        return api_success(TaxInvoiceSerializer(obj).data)
-
-    if request.method == 'DELETE':
-        obj.delete()
-        return api_success({"message": "Tax invoice deleted successfully"})
-
-    data = request.data.copy()
-    if 'state' in data or 'stateCode' in data:
-        state_code = normalize_invoice_state(data.get('stateCode') or data.get('state'))
-        cfg = INVOICE_STATE_CONFIG[state_code]
-        data['stateCode'] = state_code
-        data['state'] = cfg['state']
-        data['invoicePrefix'] = cfg['prefix']
-
-    if 'invoiceNumber' in data:
-        req_num = str(data.get('invoiceNumber') or '').strip().upper()
-        if req_num and req_num != obj.invoice_number and TaxInvoice.objects.filter(invoice_number=req_num).exclude(pk=obj.pk).exists():
-            return api_error(f"Invoice number '{req_num}' already exists.")
-        if req_num:
-            data['invoiceNumber'] = req_num
-            match = re.search(r'(\d+)$', req_num)
-            if match:
-                data['sequenceNumber'] = int(match.group(1))
-
-    serializer = TaxInvoiceSerializer(obj, data=data, partial=True)
-    if serializer.is_valid():
-        saved = serializer.save(updated_at=timezone.now())
-        return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice updated.")
-    return api_error("Validation error", errors=serializer.errors)
-
-
 @api_view(['GET', 'POST'])
 @permission_classes([IsAuthenticated, IsAdminRole])
 def finance_rent_view(request):
     if request.method == 'GET':
         hub_id = request.GET.get('hubId')
         period = request.GET.get('period')
-        qs = FinanceRent.objects.select_related('hub').order_by('-period', 'hub__name')
+        qs = owned(FinanceRent, request.user).select_related('hub').order_by('-period', 'hub__name')
         if hub_id:
             qs = qs.filter(hub_id=hub_id)
         if period:
@@ -1552,6 +1085,9 @@ def finance_rent_view(request):
         period = data.get('period')
         if not hub_id or not period:
             return api_error("hubId and period are mandatory fields.")
+        hub_obj = owned(Godown, request.user).filter(pk=hub_id, is_deleted=False).first() if str(hub_id).isdigit() else None
+        if not hub_obj:
+            return api_error("Hub not found", status_code=status.HTTP_404_NOT_FOUND)
 
         # Live calculation formulas:
         # TDS Amount = Base Rent * 10% (if tdsApplied, else 0)
@@ -1604,15 +1140,15 @@ def finance_rent_view(request):
         else:
             data['total'] = computed_total
 
-        existing = FinanceRent.objects.filter(hub_id=hub_id, period=period).first()
+        existing = owned(FinanceRent, request.user).filter(hub_id=hub_id, period=period).first()
         if existing:
-            serializer = FinanceRentSerializer(existing, data=data, partial=True)
+            serializer = FinanceRentSerializer(existing, data=data, partial=True, context={'request': request})
             if serializer.is_valid():
                 saved = serializer.save()
                 return api_success(FinanceRentSerializer(saved).data)
             return api_error("Validation error", errors=serializer.errors)
 
-        serializer = FinanceRentSerializer(data=data)
+        serializer = FinanceRentSerializer(data=data, context={'request': request})
         if serializer.is_valid():
             saved = serializer.save()
             return api_success(FinanceRentSerializer(saved).data, status_code=status.HTTP_201_CREATED)
@@ -1623,7 +1159,7 @@ def finance_rent_view(request):
 @permission_classes([IsAuthenticated, IsAdminRole])
 def finance_rent_detail_view(request, pk):
     try:
-        obj = FinanceRent.objects.select_related('hub').get(pk=pk)
+        obj = owned(FinanceRent, request.user).select_related('hub').get(pk=pk)
     except FinanceRent.DoesNotExist:
         return api_error("Finance Rent record not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -1683,7 +1219,7 @@ def finance_rent_detail_view(request, pk):
         else:
             data['total'] = computed_total
 
-        serializer = FinanceRentSerializer(obj, data=data, partial=True)
+        serializer = FinanceRentSerializer(obj, data=data, partial=True, context={'request': request})
         if serializer.is_valid():
             saved = serializer.save()
             return api_success(FinanceRentSerializer(saved).data)
@@ -1703,64 +1239,6 @@ INVOICE_STATE_CONFIG = {
     'TG': {'state': 'Telangana', 'prefix': 'RGSTG', 'baseline_seq': 46},
 }
 
-_TAX_INVOICE_TABLE_READY = False
-
-
-def ensure_tax_invoices_table():
-    global _TAX_INVOICE_TABLE_READY
-    if _TAX_INVOICE_TABLE_READY:
-        return
-    with connection.cursor() as cur:
-        cur.execute("""
-            CREATE TABLE IF NOT EXISTS tax_invoices (
-                id BIGSERIAL PRIMARY KEY,
-                hub_id BIGINT REFERENCES hubs(id) ON DELETE SET NULL,
-                hub_name VARCHAR(255) NOT NULL,
-                state VARCHAR(100) NOT NULL,
-                state_code VARCHAR(10) NOT NULL,
-                invoice_prefix VARCHAR(20) NOT NULL,
-                sequence_number INTEGER NOT NULL,
-                invoice_number VARCHAR(50) NOT NULL UNIQUE,
-                billing_month VARCHAR(7) NOT NULL,
-                billing_period VARCHAR(80) NOT NULL,
-                bill_date DATE NOT NULL,
-                invoice_for VARCHAR(100) DEFAULT 'OSH',
-                line_description TEXT NOT NULL,
-                notes TEXT,
-                hsn_code VARCHAR(30) DEFAULT '998599',
-                billed_to_name VARCHAR(255) DEFAULT 'Flipkart India Private Limited',
-                billed_to_address TEXT NOT NULL,
-                billed_to_state VARCHAR(100) NOT NULL,
-                billed_to_pincode VARCHAR(20) NOT NULL,
-                billed_to_gstin VARCHAR(30) NOT NULL,
-                vendor_name VARCHAR(255) DEFAULT 'RGS Enterprises',
-                vendor_address TEXT NOT NULL,
-                vendor_state VARCHAR(100) NOT NULL,
-                vendor_pincode VARCHAR(20) NOT NULL,
-                vendor_gstin VARCHAR(30) NOT NULL,
-                amount_before_tax NUMERIC(14,2) DEFAULT 0,
-                cgst_percent NUMERIC(5,2) DEFAULT 9,
-                cgst_amount NUMERIC(14,2) DEFAULT 0,
-                sgst_percent NUMERIC(5,2) DEFAULT 9,
-                sgst_amount NUMERIC(14,2) DEFAULT 0,
-                igst_percent NUMERIC(5,2) DEFAULT 0,
-                igst_amount NUMERIC(14,2) DEFAULT 0,
-                total_gst_amount NUMERIC(14,2) DEFAULT 0,
-                total_amount_after_tax NUMERIC(14,2) DEFAULT 0,
-                grand_total_rounded NUMERIC(14,2) DEFAULT 0,
-                pan_number VARCHAR(30) DEFAULT 'FLAPS7309C',
-                bank_name VARCHAR(120) DEFAULT 'CANARA BANK',
-                bank_account VARCHAR(60) DEFAULT '120042240312',
-                ifsc_code VARCHAR(30) DEFAULT 'CNRB0008642',
-                status VARCHAR(30) DEFAULT 'GENERATED',
-                created_at TIMESTAMPTZ DEFAULT NOW(),
-                updated_at TIMESTAMPTZ DEFAULT NOW()
-            );
-            CREATE INDEX IF NOT EXISTS idx_tax_invoices_state_month ON tax_invoices (state_code, billing_month);
-        """)
-    _TAX_INVOICE_TABLE_READY = True
-
-
 def normalize_invoice_state(raw_state):
     s = (raw_state or '').strip().lower()
     if s in ('ka', 'karnataka', 'rgska'):
@@ -1776,14 +1254,13 @@ def normalize_invoice_state(raw_state):
     return 'TG'
 
 
-def get_next_invoice_number(state_input):
-    ensure_tax_invoices_table()
+def get_next_invoice_number(request, state_input):
     state_code = normalize_invoice_state(state_input)
     cfg = INVOICE_STATE_CONFIG[state_code]
-    max_seq = TaxInvoice.objects.filter(state_code=state_code).aggregate(Max('sequence_number')).get('sequence_number__max')
+    max_seq = owned(TaxInvoice, request.user).filter(state_code=state_code).aggregate(Max('sequence_number')).get('sequence_number__max')
     next_seq = max(int(max_seq or 0), cfg['baseline_seq']) + 1
     invoice_number = f"{cfg['prefix']}{next_seq:04d}"
-    while TaxInvoice.objects.filter(invoice_number=invoice_number).exists():
+    while owned(TaxInvoice, request.user).filter(invoice_number=invoice_number).exists():
         next_seq += 1
         invoice_number = f"{cfg['prefix']}{next_seq:04d}"
     return {
@@ -1795,25 +1272,8 @@ def get_next_invoice_number(state_input):
     }
 
 
-EXECUTIVE_ALLOWED_EMAILS = {
-    'rgsenterprise2026@gmail.com',
-    'nagayashwanthgalla@gmail.com',
-}
-
-
 def is_executive_member(user) -> bool:
-    """Only Sai Babu P and Yashwanth may access Invoice & Mailing endpoints."""
-    if not user or not getattr(user, 'is_authenticated', False):
-        return False
-    user_email = (getattr(user, 'email', '') or '').strip().lower()
-    user_name = (getattr(user, 'username', '') or '').strip().lower()
-    full_name = (getattr(user, 'full_name', '') or '').strip().lower()
-    return (
-        user_email in EXECUTIVE_ALLOWED_EMAILS
-        or user_name in {'saibabu', 'sai babu p', 'yashwanth'}
-        or 'sai babu' in full_name
-        or 'yashwanth' in full_name
-    )
+    return user.is_authenticated and user.role.upper() == 'ADMIN' and user.pk in settings.EXECUTIVE_USER_IDS
 
 
 def _to_decimal(val, default='0'):
@@ -1828,7 +1288,7 @@ def tax_invoice_next_number_view(request):
     if not is_executive_member(request.user):
         return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
     state_param = request.GET.get('state', 'Telangana')
-    return api_success(get_next_invoice_number(state_param))
+    return api_success(get_next_invoice_number(request, state_param))
 
 
 @api_view(['GET', 'POST'])
@@ -1836,10 +1296,9 @@ def tax_invoice_next_number_view(request):
 def tax_invoices_view(request):
     if not is_executive_member(request.user):
         return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
-    ensure_tax_invoices_table()
 
     if request.method == 'GET':
-        qs = TaxInvoice.objects.all().order_by('-bill_date', '-id')
+        qs = owned(TaxInvoice, request.user).all().order_by('-bill_date', '-id')
         state_param = request.GET.get('state')
         month_param = request.GET.get('billingMonth') or request.GET.get('month')
         hub_id = request.GET.get('hubId')
@@ -1884,23 +1343,23 @@ def tax_invoices_view(request):
     with transaction.atomic():
         requested_num = str(data.get('invoiceNumber') or '').strip().upper()
         if not requested_num or requested_num == 'AUTO':
-            next_info = get_next_invoice_number(state_code)
+            next_info = get_next_invoice_number(request, state_code)
             data['invoiceNumber'] = next_info['nextInvoiceNumber']
             data['sequenceNumber'] = next_info['sequenceNumber']
         else:
-            if TaxInvoice.objects.filter(invoice_number=requested_num).exists():
+            if owned(TaxInvoice, request.user).filter(invoice_number=requested_num).exists():
                 return api_error(f"Invoice number '{requested_num}' already exists. Use the next available number.")
             match = re.search(r'(\d+)$', requested_num)
             if match:
                 data['sequenceNumber'] = int(match.group(1))
             else:
-                next_info = get_next_invoice_number(state_code)
+                next_info = get_next_invoice_number(request, state_code)
                 data['sequenceNumber'] = next_info['sequenceNumber']
             data['invoiceNumber'] = requested_num
 
-        serializer = TaxInvoiceSerializer(data=data)
+        serializer = TaxInvoiceSerializer(data=data, context={'request': request})
         if serializer.is_valid():
-            saved = serializer.save()
+            saved = serializer.save(owner=request.user)
             return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice generated and saved.", status_code=status.HTTP_201_CREATED)
         return api_error("Validation error", errors=serializer.errors)
 
@@ -1910,9 +1369,8 @@ def tax_invoices_view(request):
 def tax_invoice_detail_view(request, pk):
     if not is_executive_member(request.user):
         return api_error("You do not have permission to access invoices.", status_code=status.HTTP_403_FORBIDDEN)
-    ensure_tax_invoices_table()
     try:
-        obj = TaxInvoice.objects.get(pk=pk)
+        obj = owned(TaxInvoice, request.user).get(pk=pk)
     except TaxInvoice.DoesNotExist:
         return api_error("Tax invoice not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -1933,7 +1391,7 @@ def tax_invoice_detail_view(request, pk):
 
     if 'invoiceNumber' in data:
         req_num = str(data.get('invoiceNumber') or '').strip().upper()
-        if req_num and req_num != obj.invoice_number and TaxInvoice.objects.filter(invoice_number=req_num).exclude(pk=obj.pk).exists():
+        if req_num and req_num != obj.invoice_number and owned(TaxInvoice, request.user).filter(invoice_number=req_num).exclude(pk=obj.pk).exists():
             return api_error(f"Invoice number '{req_num}' already exists.")
         if req_num:
             data['invoiceNumber'] = req_num
@@ -1941,7 +1399,7 @@ def tax_invoice_detail_view(request, pk):
             if match:
                 data['sequenceNumber'] = int(match.group(1))
 
-    serializer = TaxInvoiceSerializer(obj, data=data, partial=True)
+    serializer = TaxInvoiceSerializer(obj, data=data, partial=True, context={'request': request})
     if serializer.is_valid():
         saved = serializer.save(updated_at=timezone.now())
         return api_success(TaxInvoiceSerializer(saved).data, message="Tax invoice updated.")
@@ -1949,16 +1407,16 @@ def tax_invoice_detail_view(request, pk):
 
 
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def hub_broadband_view(request):
     if request.method == 'GET':
         hub_id = request.GET.get('hubId')
-        qs = HubBroadband.objects.select_related('hub')
+        qs = owned(HubBroadband, request.user).select_related('hub')
         if hub_id:
             qs = qs.filter(hub_id=hub_id)
         return api_success(HubBroadbandSerializer(qs, many=True).data)
     elif request.method == 'POST':
-        serializer = HubBroadbandSerializer(data=request.data)
+        serializer = HubBroadbandSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             saved = serializer.save()
             return api_success(HubBroadbandSerializer(saved).data, status_code=status.HTTP_201_CREATED)
@@ -1966,10 +1424,10 @@ def hub_broadband_view(request):
 
 
 @api_view(['DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def hub_broadband_detail_view(request, pk):
     try:
-        bb = HubBroadband.objects.get(pk=pk)
+        bb = owned(HubBroadband, request.user).get(pk=pk)
         bb.delete()
         return api_success({"message": "Broadband record deleted"})
     except HubBroadband.DoesNotExist:
@@ -1980,14 +1438,14 @@ def hub_broadband_detail_view(request, pk):
 # RENT ENTRIES
 # ============================================================================
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def rent_entries_view(request):
     if request.method == 'GET':
         godown_id = request.GET.get('godownId')
         rent_month = request.GET.get('month') or request.GET.get('rentMonth')
         rent_status = request.GET.get('status')
 
-        qs = RentEntry.objects.select_related('godown')
+        qs = owned(RentEntry, request.user).select_related('godown')
         if godown_id:
             qs = qs.filter(godown_id=godown_id)
         if rent_month:
@@ -1999,7 +1457,7 @@ def rent_entries_view(request):
         return api_success(RentEntrySerializer(entries, many=True).data)
 
     elif request.method == 'POST':
-        serializer = RentEntrySerializer(data=request.data)
+        serializer = RentEntrySerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             entry = serializer.save()
             return api_success(RentEntrySerializer(entry).data, status_code=status.HTTP_201_CREATED)
@@ -2009,11 +1467,11 @@ def rent_entries_view(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def rent_entries_by_godown_view(request, godown_id):
-    g = get_godown_by_id_or_code(godown_id)
-    target_id = g.id if g else (int(godown_id) if str(godown_id).isdigit() else None)
+    g = get_godown_by_id_or_code(request, godown_id)
+    target_id = g.id if g else None
     if target_id is None:
         return api_success([])
-    entries = RentEntry.objects.filter(godown_id=target_id).select_related('godown').order_by('-due_date')
+    entries = owned(RentEntry, request.user).filter(godown_id=target_id).select_related('godown').order_by('-due_date')
     return api_success(RentEntrySerializer(entries, many=True).data)
 
 
@@ -2021,17 +1479,17 @@ def rent_entries_by_godown_view(request, godown_id):
 @permission_classes([IsAuthenticated])
 def rent_entry_detail_view(request, pk):
     try:
-        entry = RentEntry.objects.select_related('godown').get(pk=pk)
+        entry = owned(RentEntry, request.user).select_related('godown').get(pk=pk)
         return api_success(RentEntrySerializer(entry).data)
     except RentEntry.DoesNotExist:
         return api_error("Rent entry not found", status_code=status.HTTP_404_NOT_FOUND)
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def record_rent_payment_view(request, pk):
     try:
-        entry = RentEntry.objects.get(pk=pk)
+        entry = owned(RentEntry, request.user).get(pk=pk)
     except RentEntry.DoesNotExist:
         return api_error("Rent entry not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -2059,14 +1517,14 @@ def record_rent_payment_view(request, pk):
 # EXPENSES
 # ============================================================================
 @api_view(['GET', 'POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def expenses_view(request):
     if request.method == 'GET':
         godown_id = request.GET.get('godownId')
         category = request.GET.get('category')
         exp_status = request.GET.get('status')
 
-        qs = Expense.objects.filter(is_deleted=False).select_related('godown')
+        qs = owned(Expense, request.user).filter(is_deleted=False).select_related('godown')
         if godown_id:
             qs = qs.filter(godown_id=godown_id)
         if category:
@@ -2078,7 +1536,7 @@ def expenses_view(request):
         return api_success(ExpenseSerializer(expenses, many=True).data)
 
     elif request.method == 'POST':
-        serializer = ExpenseSerializer(data=request.data)
+        serializer = ExpenseSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             expense = serializer.save()
 
@@ -2092,6 +1550,7 @@ def expenses_view(request):
                 pay_status = expense.status or "PENDING"
 
                 send_bill_notification_email(
+                    to_email=request.user.email,
                     hub_name=hub_name,
                     hub_location=hub_loc,
                     bill_type=bill_type,
@@ -2108,19 +1567,19 @@ def expenses_view(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def expenses_by_godown_view(request, godown_id):
-    g = get_godown_by_id_or_code(godown_id)
-    target_id = g.id if g else (int(godown_id) if str(godown_id).isdigit() else None)
+    g = get_godown_by_id_or_code(request, godown_id)
+    target_id = g.id if g else None
     if target_id is None:
         return api_success([])
-    expenses = Expense.objects.filter(godown_id=target_id, is_deleted=False).select_related('godown').order_by('-bill_date')
+    expenses = owned(Expense, request.user).filter(godown_id=target_id, is_deleted=False).select_related('godown').order_by('-bill_date')
     return api_success(ExpenseSerializer(expenses, many=True).data)
 
 
 @api_view(['GET', 'DELETE'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def expense_detail_view(request, pk):
     try:
-        expense = Expense.objects.get(pk=pk, is_deleted=False)
+        expense = owned(Expense, request.user).get(pk=pk, is_deleted=False)
     except Expense.DoesNotExist:
         return api_error("Expense not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -2133,10 +1592,10 @@ def expense_detail_view(request, pk):
 
 
 @api_view(['POST'])
-@permission_classes([IsAuthenticated])
+@permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def record_expense_payment_view(request, pk):
     try:
-        expense = Expense.objects.get(pk=pk, is_deleted=False)
+        expense = owned(Expense, request.user).get(pk=pk, is_deleted=False)
     except Expense.DoesNotExist:
         return api_error("Expense not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -2162,14 +1621,14 @@ def employees_view(request):
         godown_id = request.GET.get('godownId')
         emp_status = request.GET.get('status')
 
-        qs = Employee.objects.filter(is_deleted=False).select_related('godown')
+        qs = owned(Employee, request.user).filter(is_deleted=False).select_related('godown')
         if godown_id:
             qs = qs.filter(godown_id=godown_id)
         if emp_status:
             qs = qs.filter(status=emp_status)
 
         employees = qs.order_by('full_name')
-        return api_success(EmployeeSerializer(employees, many=True).data)
+        return api_success(EmployeeSerializer(employees, many=True, context={'request': request}).data)
 
     elif request.method == 'POST':
         data = request.data.copy() if hasattr(request.data, 'copy') else dict(request.data)
@@ -2179,7 +1638,7 @@ def employees_view(request):
             data['monthly_salary'] = data['monthlySalary']
         serializer = EmployeeSerializer(data=data, context={'request': request})
         if serializer.is_valid():
-            emp = serializer.save()
+            emp = serializer.save(owner=request.user)
             return api_success(EmployeeSerializer(emp, context={'request': request}).data, status_code=status.HTTP_201_CREATED)
         return api_error("Validation error", errors=serializer.errors)
 
@@ -2188,7 +1647,7 @@ def employees_view(request):
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def employee_detail_view(request, pk):
     try:
-        emp = Employee.objects.get(pk=pk, is_deleted=False)
+        emp = owned(Employee, request.user).get(pk=pk, is_deleted=False)
     except Employee.DoesNotExist:
         return api_error("Employee not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -2214,12 +1673,12 @@ def employee_detail_view(request, pk):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def employees_by_godown_view(request, godown_id):
-    g = get_godown_by_id_or_code(godown_id)
-    target_id = g.id if g else (int(godown_id) if str(godown_id).isdigit() else None)
+    g = get_godown_by_id_or_code(request, godown_id)
+    target_id = g.id if g else None
     if target_id is None:
         return api_success([])
-    employees = Employee.objects.filter(godown_id=target_id, is_deleted=False).select_related('godown')
-    return api_success(EmployeeSerializer(employees, many=True).data)
+    employees = owned(Employee, request.user).filter(godown_id=target_id, is_deleted=False).select_related('godown')
+    return api_success(EmployeeSerializer(employees, many=True, context={'request': request}).data)
 
 
 @api_view(['GET', 'POST'])
@@ -2229,7 +1688,7 @@ def salary_payments_view(request):
         employee_id = request.GET.get('employeeId')
         month = request.GET.get('month')
 
-        qs = SalaryPayment.objects.select_related('employee', 'employee__godown')
+        qs = owned(SalaryPayment, request.user).select_related('employee', 'employee__godown')
         if employee_id:
             qs = qs.filter(employee_id=employee_id)
         if month:
@@ -2239,7 +1698,7 @@ def salary_payments_view(request):
         return api_success(SalaryPaymentSerializer(payments, many=True).data)
 
     elif request.method == 'POST':
-        serializer = SalaryPaymentSerializer(data=request.data)
+        serializer = SalaryPaymentSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             payment = serializer.save()
             return api_success(SalaryPaymentSerializer(payment).data, status_code=status.HTTP_201_CREATED)
@@ -2249,7 +1708,7 @@ def salary_payments_view(request):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated, IsAdminRole])
 def salary_payments_by_employee_view(request, employee_id):
-    payments = SalaryPayment.objects.filter(employee_id=employee_id).select_related('employee').order_by('-created_at')
+    payments = owned(SalaryPayment, request.user).filter(employee_id=employee_id).select_related('employee').order_by('-created_at')
     return api_success(SalaryPaymentSerializer(payments, many=True).data)
 
 
@@ -2263,7 +1722,7 @@ def assets_view(request):
         godown_id = request.GET.get('godownId')
         category = request.GET.get('category')
 
-        qs = Asset.objects.filter(is_deleted=False).select_related('godown')
+        qs = owned(Asset, request.user).filter(is_deleted=False).select_related('godown')
         if godown_id:
             qs = qs.filter(godown_id=godown_id)
         if category:
@@ -2273,9 +1732,9 @@ def assets_view(request):
         return api_success(AssetSerializer(assets, many=True).data)
 
     elif request.method == 'POST':
-        serializer = AssetSerializer(data=request.data)
+        serializer = AssetSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
-            asset = serializer.save()
+            asset = serializer.save(owner=request.user)
             return api_success(AssetSerializer(asset).data, status_code=status.HTTP_201_CREATED)
         return api_error("Validation error", errors=serializer.errors)
 
@@ -2284,7 +1743,7 @@ def assets_view(request):
 @permission_classes([IsAuthenticated, IsManagerOrReadOnly])
 def asset_detail_view(request, pk):
     try:
-        asset = Asset.objects.get(pk=pk, is_deleted=False)
+        asset = owned(Asset, request.user).get(pk=pk, is_deleted=False)
     except Asset.DoesNotExist:
         return api_error("Asset not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -2299,11 +1758,11 @@ def asset_detail_view(request, pk):
 @api_view(['GET'])
 @permission_classes([IsAuthenticated])
 def assets_by_godown_view(request, godown_id):
-    g = get_godown_by_id_or_code(godown_id)
-    target_id = g.id if g else (int(godown_id) if str(godown_id).isdigit() else None)
+    g = get_godown_by_id_or_code(request, godown_id)
+    target_id = g.id if g else None
     if target_id is None:
         return api_success([])
-    assets = Asset.objects.filter(godown_id=target_id, is_deleted=False).select_related('godown')
+    assets = owned(Asset, request.user).filter(godown_id=target_id, is_deleted=False).select_related('godown')
     return api_success(AssetSerializer(assets, many=True).data)
 
 
@@ -2344,7 +1803,7 @@ def reports_summary_view(request):
     current_year = int(year_param) if year_param else timezone.now().year
     year_str = f"{current_year:04d}"
 
-    godowns = Godown.objects.filter(is_deleted=False)
+    godowns = owned(Godown, request.user).filter(is_deleted=False)
     hub_ids = [h.id for h in godowns]
     
     total_revenue_sum = Decimal('0')
@@ -2354,7 +1813,7 @@ def reports_summary_view(request):
     now_month_str = timezone.now().strftime('%Y-%m')
 
     # Bulk pre-fetch revenue for all hubs
-    all_revs = FinanceTotalRevenue.objects.filter(hub_id__in=hub_ids).order_by('financial_year', 'id')
+    all_revs = owned(FinanceTotalRevenue, request.user).filter(hub_id__in=hub_ids).order_by('financial_year', 'id')
     latest_rev_by_hub = {}
     for r in all_revs:
         latest_rev_by_hub[r.hub_id] = {
@@ -2363,11 +1822,11 @@ def reports_summary_view(request):
         }
 
     # Bulk pre-fetch rent records for now_month
-    now_rents = FinanceRent.objects.filter(hub_id__in=hub_ids, period=now_month_str)
+    now_rents = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids, period=now_month_str)
     now_rent_by_hub = {r.hub_id: r.total for r in now_rents}
 
     # Bulk pre-fetch latest rent records as fallback
-    latest_rents = FinanceRent.objects.filter(hub_id__in=hub_ids).order_by('period', 'id')
+    latest_rents = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids).order_by('period', 'id')
     latest_rent_by_hub = {}
     for r in latest_rents:
         latest_rent_by_hub[r.hub_id] = r.total
@@ -2398,7 +1857,7 @@ def reports_summary_view(request):
 
     # Bulk pre-fetch monthly rent records for the entire target year (1 query instead of 12 * N queries)
     year_prefix = f"{current_year:04d}-"
-    year_rents = FinanceRent.objects.filter(hub_id__in=hub_ids, period__startswith=year_prefix)
+    year_rents = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids, period__startswith=year_prefix)
     rent_by_hub_month = {(r.hub_id, r.period): r.total for r in year_rents}
 
     # Monthly breakdown for the year
@@ -2459,13 +1918,13 @@ def reports_godown_pnl_view(request):
     current_year = int(year_param) if year_param else timezone.now().year
     year_str = f"{current_year:04d}"
 
-    godowns = Godown.objects.filter(is_deleted=False).order_by('name')
+    godowns = owned(Godown, request.user).filter(is_deleted=False).order_by('name')
     hub_ids = [g.id for g in godowns]
     pnl_list = []
     now_month_str = timezone.now().strftime('%Y-%m')
 
     # Bulk prefetch revenues
-    all_revs = FinanceTotalRevenue.objects.filter(hub_id__in=hub_ids).order_by('financial_year', 'id')
+    all_revs = owned(FinanceTotalRevenue, request.user).filter(hub_id__in=hub_ids).order_by('financial_year', 'id')
     latest_rev_by_hub = {}
     for r in all_revs:
         latest_rev_by_hub[r.hub_id] = {
@@ -2474,9 +1933,9 @@ def reports_godown_pnl_view(request):
         }
 
     # Bulk prefetch rents for current month and fallback
-    now_rents = FinanceRent.objects.filter(hub_id__in=hub_ids, period=now_month_str)
+    now_rents = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids, period=now_month_str)
     now_rent_by_hub = {r.hub_id: r.total for r in now_rents}
-    latest_rents = FinanceRent.objects.filter(hub_id__in=hub_ids).order_by('period', 'id')
+    latest_rents = owned(FinanceRent, request.user).filter(hub_id__in=hub_ids).order_by('period', 'id')
     latest_rent_by_hub = {}
     for r in latest_rents:
         latest_rent_by_hub[r.hub_id] = r.total
@@ -2535,7 +1994,7 @@ def reports_export_csv_view(request):
     current_year = int(year_param) if year_param else timezone.now().year
     year_str = f"{current_year:04d}"
 
-    app_settings = AppSettings.objects.first()
+    app_settings = owned(AppSettings, request.user).first()
     vendor_name = app_settings.company_name if app_settings and app_settings.company_name else "RGS Enterprises"
 
     template_headers = [
@@ -2553,7 +2012,7 @@ def reports_export_csv_view(request):
     # SINGLE HUB (MONTH-BY-MONTH) EXPORT
     if export_type == 'single' and hub_id:
         try:
-            godown = Godown.objects.get(pk=hub_id, is_deleted=False)
+            godown = owned(Godown, request.user).get(pk=hub_id, is_deleted=False)
         except Godown.DoesNotExist:
             return api_error("Hub facility not found", status_code=status.HTTP_404_NOT_FOUND)
 
@@ -2573,7 +2032,7 @@ def reports_export_csv_view(request):
         tenure = godown.lease_duration_months or ''
         area = float(godown.size_sqft or godown.total_capacity or 0)
 
-        f_rev = FinanceTotalRevenue.objects.filter(hub=godown).order_by('-financial_year', '-id').first()
+        f_rev = owned(FinanceTotalRevenue, request.user).filter(hub=godown).order_by('-financial_year', '-id').first()
         rev_rent = float(f_rev.rent) if (f_rev and f_rev.rent is not None) else float(godown.monthly_rent or 0)
         setup_cost = float(f_rev.setup_cost_per_month) if (f_rev and f_rev.setup_cost_per_month is not None) else 0.0
         electricity_rev = float(f_rev.electricity) if (f_rev and f_rev.electricity is not None) else 0.0
@@ -2608,7 +2067,7 @@ def reports_export_csv_view(request):
         sum_margin = 0.0
 
         # Export only the entered months for this hub
-        f_rent_records = list(FinanceRent.objects.filter(hub=godown).order_by('period'))
+        f_rent_records = list(owned(FinanceRent, request.user).filter(hub=godown).order_by('period'))
         if year_param:
             year_filtered = [r for r in f_rent_records if r.period and r.period.startswith(year_str)]
             if year_filtered:
@@ -2616,7 +2075,7 @@ def reports_export_csv_view(request):
 
         rent_entries = []
         if not f_rent_records:
-            re_qs = list(RentEntry.objects.filter(godown=godown).order_by('rent_month'))
+            re_qs = list(owned(RentEntry, request.user).filter(godown=godown).order_by('rent_month'))
             if year_param:
                 re_year = [re for re in re_qs if re.rent_month and re.rent_month.startswith(year_str)]
                 rent_entries = re_year if re_year else re_qs
@@ -2782,7 +2241,7 @@ def reports_export_csv_view(request):
     writer = csv.writer(response)
     writer.writerow(template_headers)
 
-    godowns = Godown.objects.filter(is_deleted=False).order_by('name')
+    godowns = owned(Godown, request.user).filter(is_deleted=False).order_by('name')
 
     sum_area = 0.0
     sum_rev_rent = 0.0
@@ -2820,7 +2279,7 @@ def reports_export_csv_view(request):
         area = float(godown.size_sqft or godown.total_capacity or 0)
 
         # Revenue
-        f_rev = FinanceTotalRevenue.objects.filter(hub=godown).order_by('-financial_year', '-id').first()
+        f_rev = owned(FinanceTotalRevenue, request.user).filter(hub=godown).order_by('-financial_year', '-id').first()
         rev_rent = float(f_rev.rent) if (f_rev and f_rev.rent is not None) else float(godown.monthly_rent or 0)
         setup_cost = float(f_rev.setup_cost_per_month) if (f_rev and f_rev.setup_cost_per_month is not None) else 0.0
         electricity_rev = float(f_rev.electricity) if (f_rev and f_rev.electricity is not None) else 0.0
@@ -2833,9 +2292,9 @@ def reports_export_csv_view(request):
 
         # Rent outflow (current month or latest)
         now_month_str = timezone.now().strftime('%Y-%m')
-        f_rent = FinanceRent.objects.filter(hub=godown, period=now_month_str).first()
+        f_rent = owned(FinanceRent, request.user).filter(hub=godown, period=now_month_str).first()
         if not f_rent:
-            f_rent = FinanceRent.objects.filter(hub=godown).order_by('-period', '-id').first()
+            f_rent = owned(FinanceRent, request.user).filter(hub=godown).order_by('-period', '-id').first()
 
         if f_rent:
             rent_val = float(f_rent.rent or 0)
@@ -2934,18 +2393,11 @@ def reports_export_csv_view(request):
 # APP SETTINGS
 # ============================================================================
 @api_view(['GET', 'PUT', 'PATCH'])
-@permission_classes([IsAdminOrReadOnly])
+@permission_classes([IsAuthenticated, IsAdminOrReadOnly])
 def settings_view(request):
-    app_setting = AppSettings.objects.first()
-    if not app_setting:
-        app_setting = AppSettings.objects.create(
-            company_name='RGS ENTERPRISES',
-            currency_symbol='₹',
-            contact_email='rgsenterprise2026@gmail.com',
-            contact_phone='+91 98480 22338',
-            logo_url='/2.jpeg'
-        )
-
+    app_setting, _ = AppSettings.objects.get_or_create(
+        owner=request.user, defaults={'logo_url': '/2.jpeg', 'contact_email': request.user.email}
+    )
     if request.method == 'GET':
         return api_success(AppSettingsSerializer(app_setting).data)
 
@@ -2964,12 +2416,13 @@ def settings_view(request):
         if 'logoUrl' in data:
             app_setting.logo_url = data['logoUrl']
 
+        app_setting.updated_at = timezone.now()
         app_setting.save()
         return api_success(AppSettingsSerializer(app_setting).data)
 
 
 # ============================================================================
-# STATELESS DIRECT MAILING (Exclusive to Sai Babu P & Yashwanth)
+# STATELESS DIRECT MAILING (Executive accounts only)
 # ============================================================================
 @api_view(['POST'])
 @permission_classes([IsAuthenticated])
@@ -3044,8 +2497,8 @@ def send_mailing_view(request):
             <tr>
                 {logo_img_tag}
                 <td style="vertical-align: middle;">
-                    <p style="margin: 0 0 2px; font-weight: 700; color: #111827; font-size: 13px;">Sai Babu P</p>
-                    <p style="margin: 0 0 2px; color: #0071E3; font-weight: 600; font-size: 11px;">Managing Director • RGS Enterprises</p>
+                    <p style="margin: 0 0 2px; font-weight: 700; color: #111827; font-size: 13px;">{escape(request.user.full_name)}</p>
+                    <p style="margin: 0 0 2px; color: #0071E3; font-weight: 600; font-size: 11px;">RGS Enterprises</p>
                     <p style="margin: 0; color: #9CA3AF; font-size: 10px;">Warehouse & Facility Management Operations</p>
                 </td>
             </tr>
@@ -3066,7 +2519,7 @@ def send_mailing_view(request):
                     </td>
                 </tr>
             </table>
-            <p style="font-size: 11px; color: #6B7280; margin: 6px 0 0 0;">Official Executive Communication • Dispatched by Sai Babu P</p>
+            <p style="font-size: 11px; color: #6B7280; margin: 6px 0 0 0;">Official Executive Communication • Dispatched by {escape(request.user.full_name)}</p>
         </div>
         {confidential_html}
         {urgent_banner}
@@ -3084,7 +2537,7 @@ def send_mailing_view(request):
     clean_plain = re.sub(r'<[^>]+>', '', clean_plain).strip()
     plain_text = clean_plain
     if has_signature:
-        plain_text += "\n\nRegards,\nSai Babu P\nManaging Director • RGS Enterprises"
+        plain_text += f"\n\nRegards,\n{request.user.full_name}\nRGS Enterprises"
 
     sent = send_brevo_email(
         to_email=to_email,

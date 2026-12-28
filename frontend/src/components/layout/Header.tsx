@@ -1,39 +1,51 @@
-import React, { useEffect, useState } from 'react';
-import { ShieldCheck } from 'lucide-react';
-import { useAuth } from '../../context/AuthContext';
+import { useEffect, useState } from 'react';
+import { LockKeyhole, Moon, Sun } from 'lucide-react';
 import { SidebarTrigger } from '@/components/ui/sidebar';
-import { clsx } from 'clsx';
+import { useAuth } from '../../context/AuthContext';
+import { useSettings } from '../../context/SettingsContext';
 
-export const Header: React.FC = () => {
+export function Header() {
   const { user } = useAuth();
-  const [scrolled, setScrolled] = useState(false);
+  const { settings } = useSettings();
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
 
   useEffect(() => {
-    const onScroll = () => {
-      setScrolled(window.scrollY > 8);
+    const system = window.matchMedia('(prefers-color-scheme: dark)');
+    const follow = () => setDark(system.matches);
+    system.addEventListener('change', follow);
+    return () => {
+      system.removeEventListener('change', follow);
+      document.documentElement.classList.toggle('dark', system.matches);
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    return () => window.removeEventListener('scroll', onScroll);
   }, []);
 
-  return (
-    <header
-      className={clsx(
-        'sticky top-0 z-30 h-[72px] px-4 sm:px-6 lg:px-10 flex items-center justify-between transition-all duration-150 ease-out',
-        scrolled ? 'bg-surface-glass backdrop-blur-md border-b border-border-ink/25' : 'bg-transparent'
-      )}
-    >
-      <div className="flex items-center gap-3">
-        <SidebarTrigger className="w-10 h-10 touch-target-icon rounded-pill bg-surface-glass hover:bg-surface-raised border border-border-ink/60 text-text" />
-      </div>
+  const toggleAppearance = () => {
+    document.documentElement.classList.toggle('dark', !dark);
+    setDark(!dark);
+  };
 
-      <div className="flex items-center gap-2.5 sm:gap-3">
-        {/* User Status Black Pill */}
-        <div className="inline-flex items-center gap-2 h-10 px-4 rounded-pill bg-dock text-dock-text text-[13px] leading-[18px] font-medium shadow-sm">
-          <ShieldCheck className="w-3.5 h-3.5 text-dock-text shrink-0 hidden sm:block" aria-hidden="true" />
-          <span className="truncate max-w-[160px]">{user?.fullName || user?.username}</span>
+  return (
+    <header className="sticky top-0 z-30 border-b border-border-ink bg-bg/70 backdrop-blur-2xl">
+      <div className="max-w-[1320px] mx-auto h-[60px] px-4 sm:px-6 lg:px-9 flex items-center justify-between gap-4">
+        <div className="flex items-center gap-3 min-w-0">
+          <SidebarTrigger className="-ml-2 h-9 w-9 bg-transparent border-transparent text-muted" />
+          <span className="h-4 w-px bg-border" />
+          <span className="text-[13px] font-medium truncate">{settings.companyName}</span>
+        </div>
+        <div className="flex items-center gap-3">
+          <span className="hidden sm:inline-flex items-center gap-1.5 text-xs text-muted">
+            <LockKeyhole size={13} /> Private workspace
+          </span>
+          <button type="button" onClick={toggleAppearance}
+            aria-label={dark ? 'Use light mode' : 'Use dark mode'}
+            className="w-9 h-9 touch-target-icon rounded-full hover:bg-surface-raised text-text grid place-items-center">
+            {dark ? <Sun size={18} /> : <Moon size={18} />}
+          </button>
+          <span className="md:hidden bg-brand-soft text-accent font-semibold rounded-full grid place-items-center w-8 h-8">
+            {user?.fullName?.[0] || user?.username?.[0]}
+          </span>
         </div>
       </div>
     </header>
   );
-};
+}

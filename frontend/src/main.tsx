@@ -1,32 +1,24 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { queryClient } from './api/queryClient'
 import './index.css'
 import { App } from './App'
-import { PersistQueryClientProvider } from '@tanstack/react-query-persist-client'
-import { queryClient, syncStoragePersister, dehydrateOptions } from './api/queryClient'
 
-const applyInitialTheme = () => {
-  const saved = localStorage.getItem('theme') || 'system';
-  const prefersDark = window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-  const shouldDark = saved === 'dark' || (saved === 'system' && prefersDark);
-  document.documentElement.classList.toggle('dark', shouldDark);
-};
-
-applyInitialTheme();
-
-window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', (e) => {
-  if ((localStorage.getItem('theme') || 'system') === 'system') {
-    document.documentElement.classList.toggle('dark', e.matches);
-  }
-});
+// Remove browser-wide credentials and private data from older releases.
+for (const key of ['token', 'auth_token', 'user', 'auth_user', 'appSettings', 'RGS_QUERY_OFFLINE_CACHE']) {
+  localStorage.removeItem(key)
+}
+sessionStorage.removeItem('auth_token')
+const appearance = window.matchMedia('(prefers-color-scheme: dark)')
+const followSystem = () => document.documentElement.classList.toggle('dark', appearance.matches)
+followSystem()
+appearance.addEventListener('change', followSystem)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <PersistQueryClientProvider
-      client={queryClient}
-      persistOptions={{ persister: syncStoragePersister, dehydrateOptions }}
-    >
+    <QueryClientProvider client={queryClient}>
       <App />
-    </PersistQueryClientProvider>
+    </QueryClientProvider>
   </StrictMode>,
 )

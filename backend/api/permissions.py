@@ -45,15 +45,10 @@ class IsManagerOrReadOnly(permissions.BasePermission):
 
 
 class IsAdminOrReadOnly(permissions.BasePermission):
-    """
-    Allows read-only access to all users (including unauthenticated for public branding),
-    but restricts write operations to Administrators.
-    """
+    """Only administrators can change their own workspace settings."""
     message = "Modifications are restricted to Administrators only."
 
     def has_permission(self, request, view):
-        if request.method in permissions.SAFE_METHODS:
-            return True
         if not (request.user and getattr(request.user, 'is_authenticated', False)):
             return False
-        return getattr(request.user, 'role', '').upper() == 'ADMIN'
+        return request.method in permissions.SAFE_METHODS or request.user.role.upper() == 'ADMIN'

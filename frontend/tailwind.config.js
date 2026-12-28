@@ -102,7 +102,7 @@ export default {
         },
         ring: withAlpha('--ring'),
 
-        /* Legacy compatibility aliases mapped to Peach Ember tokens during Step B/C rollout */
+        /* Compatibility aliases */
         background: withAlpha('--bg-from'),
         foreground: withAlpha('--text'),
         mutedForeground: withAlpha('--text-muted'),
@@ -140,10 +140,10 @@ export default {
         hero: 'linear-gradient(180deg, var(--hero-from), var(--hero-to))',
       },
       borderRadius: {
-        md: '12px',
-        lg: '20px',
-        xl: '28px',
-        modal: '32px',
+        md: '10px',
+        lg: '14px',
+        xl: '20px',
+        modal: '24px',
         pill: '9999px',
       },
       boxShadow: {
@@ -156,8 +156,8 @@ export default {
         'apple-modal': 'var(--shadow-pop)',
       },
       fontFamily: {
-        sans: ['"Manrope"', '"Inter"', 'sans-serif'],
-        display: ['"Manrope"', '"Inter"', 'sans-serif'],
+        sans: ['var(--font-ui)'],
+        display: ['var(--font-ui)'],
         mono: ['"JetBrains Mono"', 'monospace'],
       },
       transitionDuration: {

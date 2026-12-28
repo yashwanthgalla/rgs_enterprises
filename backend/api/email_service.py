@@ -1,9 +1,6 @@
-import os
 import json
 import base64
-import secrets
 import smtplib
-import datetime
 import urllib.request
 import urllib.error
 from email.mime.multipart import MIMEMultipart
@@ -11,16 +8,6 @@ from email.mime.text import MIMEText
 from email.mime.base import MIMEBase
 from email import encoders
 from django.conf import settings
-import jwt
-import bcrypt
-
-# Authorized 4 admin emails allowed to authenticate or initiate password resets
-ALLOWED_RESET_EMAILS = [
-    'rgsenterprise2026@gmail.com',
-    'bschandrasekhar4@gmail.com',
-    'gprabhakar024@gmail.com',
-    'nagayashwanthgalla@gmail.com',
-]
 
 
 def send_brevo_email(
@@ -34,30 +21,17 @@ def send_brevo_email(
     """
     Sends an email using Brevo SMTP Relay (port 587) with fallback to Brevo REST API v3.
     Supports file/picture/folder attachments and CC recipients.
-    Sender: nagayashwanthgalla@outlook.com
-    SMTP Host: smtp-relay.brevo.com:587
     """
-    try:
-        from dotenv import load_dotenv
-        env_path = os.path.join(getattr(settings, 'BASE_DIR', ''), '.env')
-        if os.path.exists(env_path):
-            load_dotenv(env_path, override=True)
-    except Exception:
-        pass
-
-    sender_email = os.getenv('BREVO_SENDER_EMAIL') or getattr(settings, 'BREVO_SENDER_EMAIL', 'nagayashwanthgalla@outlook.com')
-    sender_name = os.getenv('BREVO_SENDER_NAME') or getattr(settings, 'BREVO_SENDER_NAME', 'RGS Enterprises')
-
-    smtp_key = os.getenv('BREVO_SMTP_KEY') or getattr(settings, 'BREVO_SMTP_KEY', '')
-    smtp_user = os.getenv('BREVO_SMTP_USER') or getattr(settings, 'BREVO_SMTP_USER', 'c106ae001@smtp-brevo.com')
-    smtp_host = os.getenv('BREVO_SMTP_HOST') or getattr(settings, 'BREVO_SMTP_HOST', 'smtp-relay.brevo.com')
-    smtp_port = int(os.getenv('BREVO_SMTP_PORT') or getattr(settings, 'BREVO_SMTP_PORT', 587))
+    sender_email = settings.BREVO_SENDER_EMAIL
+    sender_name = settings.BREVO_SENDER_NAME
+    smtp_key = settings.BREVO_SMTP_KEY
+    smtp_user = settings.BREVO_SMTP_USER
+    smtp_host = settings.BREVO_SMTP_HOST
+    smtp_port = settings.BREVO_SMTP_PORT
 
     # 1. Primary: Brevo SMTP Relay
     if smtp_key and smtp_user:
         try:
-            key_preview = f"{smtp_key[:8]}...{smtp_key[-6:]}" if len(smtp_key) > 14 else "***"
-            print(f"[Brevo SMTP Relay]: Connecting to {smtp_host}:{smtp_port} as {smtp_user} (key: {key_preview})...")
 
             if attachments:
                 msg = MIMEMultipart('mixed')
@@ -100,13 +74,12 @@ def send_brevo_email(
                 server.starttls()
                 server.login(smtp_user, smtp_key)
                 server.sendmail(sender_email, recipients, msg.as_string())
-            print(f"[Email Service]: Email Sent to {to_email}")
             return True
         except Exception as e:
             print(f"[Brevo SMTP Relay Error]: {e}, trying HTTP API fallback...")
 
     # 2. Fallback: Brevo HTTP REST API v3
-    api_key = os.getenv('BREVO_API_KEY') or getattr(settings, 'BREVO_API_KEY', '')
+    api_key = settings.BREVO_API_KEY
     if api_key:
         try:
             url = "https://api.brevo.com/v3/smtp/email"
@@ -161,57 +134,16 @@ def send_brevo_email(
     return False
 
 
-def generate_otp_session(email: str, exp_minutes: int = 10):
-    """
-    Generates a 6-digit OTP and encodes it in a signed, tamper-proof JWT token.
-    This eliminates database OTP storage completely while enforcing strict expiry.
-    """
-    otp = f"{secrets.randbelow(900000) + 100000}"
-    otp_hash = bcrypt.hashpw(otp.encode('utf-8'), bcrypt.gensalt()).decode('utf-8')
-
-    exp = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=exp_minutes)
-    token_payload = {
-        "email": email.strip().lower(),
-        "otp_hash": otp_hash,
-        "exp": int(exp.timestamp()),
-        "scope": "pwd_reset"
-    }
-
-    session_token = jwt.encode(token_payload, settings.JWT_SECRET, algorithm="HS256")
-    return otp, session_token
-
-
-def verify_otp_session(session_token: str, submitted_email: str, submitted_otp: str) -> bool:
-    """
-    Verifies that the session token is valid, unexpired, and matches the submitted email and OTP.
-    """
-    try:
-        payload = jwt.decode(session_token, settings.JWT_SECRET, algorithms=["HS256"])
-        if payload.get("scope") != "pwd_reset":
-            return False
-
-        token_email = payload.get("email", "").lower()
-        if token_email != submitted_email.strip().lower():
-            return False
-
-        otp_hash = payload.get("otp_hash", "").encode('utf-8')
-        return bcrypt.checkpw(submitted_otp.strip().encode('utf-8'), otp_hash)
-    except (jwt.PyJWTError, Exception):
-        return False
-
-
 def send_bill_notification_email(
+    to_email: str,
     hub_name: str,
     hub_location: str,
     bill_type: str,
     amount: str,
     payment_status: str
 ) -> bool:
-    """
-    Sends a formatted bill notification email to rgsenterprise2026@gmail.com
-    dispatched by admin Sai Babu P using the template requested by user.
-    """
-    to_email = getattr(settings, 'BILLING_ALERT_EMAIL', 'rgsenterprise2026@gmail.com')
+    if not to_email:
+        return False
     subject = f"New Bill Added - {bill_type} ({hub_name})"
 
     text_content = f"""Hello Admin,
@@ -285,7 +217,7 @@ Hub Management System
       <p>Please review the bill details and take the necessary action.</p>
     </div>
     <div class="footer">
-      <p style="margin: 0;">Regards,<br><strong>Hub Management System</strong><br><span style="font-size: 11px; color: #94a3b8;">Dispatched by Administrator Sai Babu P</span></p>
+      <p style="margin: 0;">Regards,<br><strong>Hub Management System</strong><br><span style="font-size: 11px; color: #94a3b8;">RGS Enterprises</span></p>
     </div>
   </div>
 </body>

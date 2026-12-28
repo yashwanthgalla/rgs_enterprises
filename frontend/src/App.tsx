@@ -26,8 +26,8 @@ const Invoice = lazy(() => import('./pages/Invoice').then((m) => ({ default: m.I
 export const App: React.FC = () => {
   return (
     <ErrorBoundary>
-      <ToastProvider>
-        <AuthProvider>
+      <AuthProvider>
+        <ToastProvider>
           <SettingsProvider>
             <BrowserRouter>
               <Routes>
@@ -158,8 +158,8 @@ export const App: React.FC = () => {
                 </Routes>
             </BrowserRouter>
           </SettingsProvider>
-        </AuthProvider>
-      </ToastProvider>
+        </ToastProvider>
+      </AuthProvider>
     </ErrorBoundary>
   );
 };

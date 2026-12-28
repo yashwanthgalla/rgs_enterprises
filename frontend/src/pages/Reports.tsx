@@ -103,19 +103,7 @@ export const Reports: React.FC = () => {
       );
       setIsExportModalOpen(false);
     } catch (err: any) {
-      console.error('Direct blob download failed, trying fallback URL with token...', err);
-      try {
-        const downloadUrl = reportApi.exportCsvUrl({
-          year: exportYear,
-          type: exportScope,
-          hubId: exportScope === 'single' ? selectedExportHubId : undefined,
-        });
-        window.open(downloadUrl, '_blank');
-        success('Export initiated.');
-        setIsExportModalOpen(false);
-      } catch {
-        error(err?.message || 'Failed to export report. Please try again.');
-      }
+      error(err?.message || 'Failed to export report. Please try again.');
     } finally {
       setIsExporting(false);
     }

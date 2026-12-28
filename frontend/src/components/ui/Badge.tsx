@@ -29,7 +29,7 @@ export const Badge: React.FC<BadgeProps> = ({
   children,
   variant = 'neutral',
   size = 'md',
-  dot: _dot = false,
+  dot = false,
   icon,
   className,
 }) => {
@@ -44,15 +44,15 @@ export const Badge: React.FC<BadgeProps> = ({
     danger: 'bg-status-danger-bg text-status-danger border-status-danger/20',
     accent: 'bg-accent-soft text-accent border-accent/20',
     brand: 'bg-brand text-brand-contrast border-transparent',
-    dock: 'bg-dock text-dock-text border-transparent',
+    dock: 'bg-brand-soft text-accent border-transparent',
     online: 'bg-dock text-dock-text border-transparent',
     offline: 'bg-dock text-dock-text border-transparent',
     yellow: 'bg-badge text-badge-contrast border-transparent',
   };
 
   const sizes: Record<NonNullable<BadgeProps['size']>, string> = {
-    sm: 'h-7 px-3 text-[12px] leading-[16px] gap-1.5',
-    md: 'h-7 px-3 text-[12px] leading-[16px] gap-1.5',
+    sm: 'h-6 px-2.5 text-[12px] leading-[16px] gap-1.5',
+    md: 'h-6 px-2.5 text-[12px] leading-[16px] gap-1.5',
   };
 
   return (
@@ -66,6 +66,7 @@ export const Badge: React.FC<BadgeProps> = ({
         )
       )}
     >
+      {dot && <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-current" />}
       {icon && <span className="shrink-0 inline-flex items-center">{icon}</span>}
       <span className="inline-flex items-center gap-1.5">{children}</span>
     </span>

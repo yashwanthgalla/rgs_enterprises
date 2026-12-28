@@ -4,21 +4,35 @@ from .models import (
     SalaryPayment, Expense, AppSettings,
     HubBroadband, FinanceTotalRevenue, FinanceRent, TaxInvoice
 )
-from .crypto import encrypt_password, decrypt_password
+from django.conf import settings
+from .ownership import owned
+
+
+class OwnedRelatedField(serializers.PrimaryKeyRelatedField):
+    # Validate the parent before uniqueness checks or writes, including PUT/PATCH.
+    def get_queryset(self):
+        request = self.context.get('request')
+        return owned(self.queryset.model, getattr(request, 'user', None)).filter(is_deleted=False)
+
 
 
 class AppUserSerializer(serializers.ModelSerializer):
+    isExecutive = serializers.SerializerMethodField()
+
+    def get_isExecutive(self, user):
+        return user.role.upper() == 'ADMIN' and user.pk in settings.EXECUTIVE_USER_IDS
+
     fullName = serializers.CharField(source='full_name')
     mustChangePassword = serializers.BooleanField(source='must_change_password')
     createdAt = serializers.DateTimeField(source='created_at', read_only=True)
 
     class Meta:
         model = AppUser
-        fields = ['id', 'username', 'email', 'fullName', 'role', 'mustChangePassword', 'createdAt']
+        fields = ['id', 'username', 'email', 'fullName', 'role', 'isExecutive', 'mustChangePassword', 'createdAt']
 
 
 class HubBroadbandSerializer(serializers.ModelSerializer):
-    hubId = serializers.IntegerField(source='hub_id', required=False)
+    hubId = OwnedRelatedField(source='hub', queryset=Godown.objects.none())
     networkProvider = serializers.CharField(source='network_provider', required=False, allow_null=True, allow_blank=True)
     accountNumber = serializers.CharField(source='account_number', required=False, allow_null=True, allow_blank=True)
     registeredMobile = serializers.CharField(source='registered_mobile', required=False, allow_null=True, allow_blank=True)
@@ -37,7 +51,7 @@ class HubBroadbandSerializer(serializers.ModelSerializer):
 
 
 class FinanceTotalRevenueSerializer(serializers.ModelSerializer):
-    hubId = serializers.IntegerField(source='hub_id')
+    hubId = OwnedRelatedField(source='hub', queryset=Godown.objects.none())
     hubName = serializers.CharField(source='hub.erp_name', read_only=True)
     hubCode = serializers.CharField(source='hub.code', read_only=True)
     financialYear = serializers.CharField(source='financial_year')
@@ -63,7 +77,7 @@ class FinanceTotalRevenueSerializer(serializers.ModelSerializer):
 
 
 class FinanceRentSerializer(serializers.ModelSerializer):
-    hubId = serializers.IntegerField(source='hub_id')
+    hubId = OwnedRelatedField(source='hub', queryset=Godown.objects.none())
     hubName = serializers.CharField(source='hub.erp_name', read_only=True)
     hubCode = serializers.CharField(source='hub.code', read_only=True)
     period = serializers.CharField()
@@ -186,7 +200,7 @@ class GodownSerializer(serializers.ModelSerializer):
 
 
 class RentEntrySerializer(serializers.ModelSerializer):
-    godownId = serializers.IntegerField(source='godown_id')
+    godownId = OwnedRelatedField(source='godown', queryset=Godown.objects.none())
     godownName = serializers.CharField(source='godown.name', read_only=True)
     godownCode = serializers.CharField(source='godown.code', read_only=True)
     tenantName = serializers.CharField(source='godown.current_tenant', read_only=True)
@@ -212,7 +226,7 @@ class RentEntrySerializer(serializers.ModelSerializer):
 
 
 class ExpenseSerializer(serializers.ModelSerializer):
-    godownId = serializers.IntegerField(source='godown_id', required=False, allow_null=True)
+    godownId = OwnedRelatedField(source='godown', queryset=Godown.objects.none())
     godownName = serializers.CharField(source='godown.name', read_only=True)
     godownCode = serializers.CharField(source='godown.code', read_only=True)
     billDate = serializers.DateField(source='bill_date')
@@ -236,7 +250,7 @@ class ExpenseSerializer(serializers.ModelSerializer):
 
 
 class EmployeeSerializer(serializers.ModelSerializer):
-    godownId = serializers.IntegerField(source='godown_id', required=False, allow_null=True)
+    godownId = OwnedRelatedField(source='godown', queryset=Godown.objects.none(), required=False, allow_null=True)
     godownName = serializers.CharField(source='godown.name', read_only=True)
     godownCode = serializers.CharField(source='godown.code', read_only=True)
     fullName = serializers.CharField(source='full_name')
@@ -267,7 +281,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
 
 
 class SalaryPaymentSerializer(serializers.ModelSerializer):
-    employeeId = serializers.IntegerField(source='employee_id')
+    employeeId = OwnedRelatedField(source='employee', queryset=Employee.objects.none())
     employeeName = serializers.CharField(source='employee.full_name', read_only=True)
     godownName = serializers.CharField(source='employee.godown.name', read_only=True)
     godownCode = serializers.CharField(source='employee.godown.code', read_only=True)
@@ -288,7 +302,7 @@ class SalaryPaymentSerializer(serializers.ModelSerializer):
 
 
 class AssetSerializer(serializers.ModelSerializer):
-    godownId = serializers.IntegerField(source='godown_id')
+    godownId = OwnedRelatedField(source='godown', queryset=Godown.objects.none(), required=False, allow_null=True)
     godownName = serializers.CharField(source='godown.name', read_only=True)
     godownCode = serializers.CharField(source='godown.code', read_only=True)
     serialNumber = serializers.CharField(source='serial_number', required=False, allow_null=True, allow_blank=True)
@@ -321,7 +335,7 @@ class AppSettingsSerializer(serializers.ModelSerializer):
 
 
 class TaxInvoiceSerializer(serializers.ModelSerializer):
-    hubId = serializers.IntegerField(source='hub_id', required=False, allow_null=True)
+    hubId = OwnedRelatedField(source='hub', queryset=Godown.objects.none(), required=False, allow_null=True)
     hubName = serializers.CharField(source='hub_name')
     state = serializers.CharField()
     stateCode = serializers.CharField(source='state_code')
@@ -336,7 +350,7 @@ class TaxInvoiceSerializer(serializers.ModelSerializer):
     notes = serializers.CharField(required=False, allow_null=True, allow_blank=True)
     hsnCode = serializers.CharField(source='hsn_code', required=False, default='998599')
 
-    billedToName = serializers.CharField(source='billed_to_name', required=False, default='Flipkart India Private Limited')
+    billedToName = serializers.CharField(source='billed_to_name', required=False, allow_blank=True, default='')
     billedToAddress = serializers.CharField(source='billed_to_address')
     billedToState = serializers.CharField(source='billed_to_state')
     billedToPincode = serializers.CharField(source='billed_to_pincode')
@@ -359,10 +373,10 @@ class TaxInvoiceSerializer(serializers.ModelSerializer):
     totalAmountAfterTax = serializers.DecimalField(source='total_amount_after_tax', max_digits=14, decimal_places=2, required=False, default=0)
     grandTotalRounded = serializers.DecimalField(source='grand_total_rounded', max_digits=14, decimal_places=2, required=False, default=0)
 
-    panNumber = serializers.CharField(source='pan_number', required=False, default='FLAPS7309C')
-    bankName = serializers.CharField(source='bank_name', required=False, default='CANARA BANK')
-    bankAccount = serializers.CharField(source='bank_account', required=False, default='120042240312')
-    ifscCode = serializers.CharField(source='ifsc_code', required=False, default='CNRB0008642')
+    panNumber = serializers.CharField(source='pan_number', required=False, allow_blank=True, default='')
+    bankName = serializers.CharField(source='bank_name', required=False, allow_blank=True, default='')
+    bankAccount = serializers.CharField(source='bank_account', required=False, allow_blank=True, default='')
+    ifscCode = serializers.CharField(source='ifsc_code', required=False, allow_blank=True, default='')
     status = serializers.CharField(required=False, default='GENERATED')
 
     createdAt = serializers.DateTimeField(source='created_at', read_only=True)

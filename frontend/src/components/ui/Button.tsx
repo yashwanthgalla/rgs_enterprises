@@ -20,14 +20,14 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const baseButtonStyles =
-  'inline-flex items-center justify-center font-medium rounded-pill transition-all duration-150 ease-out select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent';
+  'inline-flex items-center justify-center font-medium rounded-md transition-all duration-150 ease-out select-none active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-[3px] focus-visible:ring-offset-transparent';
 
 const buttonVariants: Record<NonNullable<ButtonProps['variant']>, string> = {
   primary: 'bg-brand hover:bg-brand-hover active:bg-brand-pressed text-brand-contrast border border-transparent',
   solid: 'bg-brand hover:bg-brand-hover active:bg-brand-pressed text-brand-contrast border border-transparent',
   secondary: 'bg-surface-raised hover:bg-surface-sunken text-text border border-border-ink',
   outline: 'bg-surface-raised hover:bg-surface-sunken text-text border border-border-ink',
-  accent: 'bg-accent hover:bg-accent-hover active:bg-accent-pressed text-accent-contrast border border-border-ink',
+  accent: 'bg-brand hover:bg-brand-hover active:bg-brand-pressed text-brand-contrast border border-transparent',
   ghost: 'bg-surface-glass hover:bg-surface-raised text-text border border-border-ink/40 backdrop-blur-sm',
   dock: 'bg-dock-text hover:opacity-90 text-dock border border-transparent',
   destructive:
@@ -38,8 +38,8 @@ const buttonVariants: Record<NonNullable<ButtonProps['variant']>, string> = {
 
 const buttonSizes: Record<NonNullable<ButtonProps['size']>, string> = {
   sm: 'h-9 px-4 text-[13px] leading-[18px] gap-1.5 touch-target-sm',
-  md: 'h-11 px-[22px] text-[14px] leading-[20px] gap-2 touch-target-md',
-  lg: 'h-[52px] px-7 text-[15px] leading-[22px] gap-2.5 touch-target',
+  md: 'h-10 px-[18px] text-[14px] leading-[20px] gap-2 touch-target-md',
+  lg: 'h-12 px-7 text-[15px] leading-[22px] gap-2.5 touch-target',
   icon: 'w-9 h-9 p-0 touch-target-icon',
 };
 
@@ -114,7 +114,7 @@ export const IconButton: React.FC<IconButtonProps> = ({
           baseButtonStyles,
           buttonVariants[variant],
           iconButtonSizes[size],
-          'relative px-0 shrink-0',
+          'relative rounded-pill px-0 shrink-0',
           className
         )
       )}

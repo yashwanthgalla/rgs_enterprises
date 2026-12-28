@@ -207,7 +207,7 @@ export const Visualance: React.FC = () => {
             <div>
               <h1 className="text-[32px] leading-[38px] lg:text-[40px] lg:leading-[44px] font-light tracking-[-0.02em] text-text flex items-center gap-3 flex-wrap">
                 <span>
-                  CCTV <span className="font-normal">Visualance</span>
+                  CCTV <span className="font-normal">Surveillance</span>
                 </span>
                 <Badge variant="dock" size="sm">
                   Surveillance

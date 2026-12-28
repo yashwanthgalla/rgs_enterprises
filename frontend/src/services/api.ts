@@ -1,5 +1,5 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from 'axios';
-import { Godown, RentEntry, Expense, Staff, Asset, AppSettings, NextInvoiceNumberInfo } from '../types';
+import { AuthResponse, User, Godown, RentEntry, Expense, Staff, Asset, AppSettings, NextInvoiceNumberInfo } from '../types';
 
 // Get base URL from environment or fallback to live local/production backend
 const getBaseUrl = (): string => {
@@ -41,6 +41,7 @@ const DEFAULT_TTL_MS = 25000; // 25s TTL for smooth instant page navigation
 export const clearApiCache = (pattern?: string | RegExp) => {
   if (!pattern) {
     apiCache.clear();
+    inFlightRequests.clear();
     return;
   }
   for (const key of apiCache.keys()) {
@@ -73,65 +74,51 @@ export const cachedGet = async <T = any>(
   }
 
   // 3. Dispatch fresh request and share promise
-  const promise = api.get(url, config)
+  const promise: Promise<T> = api.get(url, config)
     .then((res) => {
       const unwrapped = unwrap<T>(res);
-      apiCache.set(cacheKey, { data: unwrapped, timestamp: Date.now() });
+      if (inFlightRequests.get(cacheKey) === promise) {
+        apiCache.set(cacheKey, { data: unwrapped, timestamp: Date.now() });
+      }
       return unwrapped;
     })
     .finally(() => {
-      inFlightRequests.delete(cacheKey);
+      if (inFlightRequests.get(cacheKey) === promise) inFlightRequests.delete(cacheKey);
     });
 
   inFlightRequests.set(cacheKey, promise);
   return promise;
 };
 
-// Interceptor to inject JWT Bearer Token
+// Capture identity synchronously. A delayed response from an old session must
+// never publish data or sign out the next user of this tab.
+const currentAuthorization = () => {
+  const token = sessionStorage.getItem('token');
+  return token ? 'Bearer ' + token : undefined;
+};
+
 api.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
-    const token = localStorage.getItem('token');
-    if (token && config.headers) {
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    config.headers.Authorization = currentAuthorization();
     return config;
   },
-  (error: AxiosError) => Promise.reject(error)
+  undefined,
+  { synchronous: true }
 );
 
-// Interceptor to handle unauthenticated 401s, invalidate caches on mutations, and format errors
 api.interceptors.response.use(
   (response) => {
-    // Invalidate relevant cache keys upon any successful data mutation
-    const method = response.config.method?.toUpperCase();
-    if (method && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)) {
-      const url = response.config.url || '';
-      if (url.includes('/godowns') || url.includes('/hubs')) {
-        clearApiCache('godown');
-        clearApiCache('/hubs');
-      }
-      if (url.includes('/finance')) clearApiCache('finance');
-      if (url.includes('/rent')) clearApiCache('rent');
-      if (url.includes('/expenses')) clearApiCache('expense');
-      if (url.includes('/employees') || url.includes('/staff')) clearApiCache('employee');
-      if (url.includes('/salary-payments')) clearApiCache('salary');
-      if (url.includes('/assets')) clearApiCache('asset');
-      if (url.includes('/documents')) clearApiCache('documents');
-      if (url.includes('/settings')) clearApiCache('/settings');
-      if (url.includes('/reports')) clearApiCache('report');
-      if (url.includes('/dashboard')) clearApiCache('dashboard');
-      // Cross-cutting mutations clear financial stats and reports
-      clearApiCache('stats');
-      clearApiCache('summary');
-      clearApiCache('cashflow');
+    if (response.config.headers.Authorization !== currentAuthorization()) {
+      throw new axios.CanceledError('Session changed');
     }
+    if (response.config.method !== 'get') clearApiCache();
     return response;
   },
   (error: AxiosError<any>) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      apiCache.clear();
+    if (error.config && error.config.headers.Authorization !== currentAuthorization()) {
+      return Promise.reject(new axios.CanceledError('Session changed'));
+    }
+    if (error.response?.status === 401 && currentAuthorization()) {
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
 
@@ -227,7 +214,7 @@ export const normalizeSettings = (s: any): AppSettings => {
   return {
     companyName: s.companyName || 'RGS ENTERPRISES',
     companyTagline: s.companyTagline || 'Industrial Hub & Warehouse Assets Management',
-    contactEmail: s.contactEmail || s.alertEmail || 'rgsenterprise2026@gmail.com',
+    contactEmail: s.contactEmail || s.alertEmail || '',
     contactPhone: s.contactPhone || '',
     address: s.address || s.companyAddress || '',
     currency: s.currencySymbol || s.currency || s.defaultCurrency || '₹',
@@ -235,11 +222,25 @@ export const normalizeSettings = (s: any): AppSettings => {
   };
 };
 
-// API Services with Intelligent Caching & Request Deduplication
+// A preview or rolling release may still point to the shared-data backend.
+// Check without a bearer token before sending credentials or restoring a session.
+export class WorkspaceUpgradeRequired extends Error {}
+async function requirePrivateWorkspaces() {
+  const result = await axios.get(API_BASE_URL + '/health', { timeout: 10000 });
+  if (result.data?.privateWorkspaces !== true) {
+    throw new WorkspaceUpgradeRequired('Sign-in is paused until the server supports private workspaces.');
+  }
+}
+
 export const authApi = {
-  login: (data: { username: string; password: string }) =>
-    api.post('/auth/login', data).then(unwrap),
-  me: () => cachedGet('/auth/me', {}, 60000), // 1 min TTL for auth/me
+  login: async (data: { username: string; password: string }) => {
+    await requirePrivateWorkspaces();
+    return api.post('/auth/login', data).then(unwrap<AuthResponse>);
+  },
+  me: async () => {
+    await requirePrivateWorkspaces();
+    return api.get('/auth/me').then(unwrap<User>);
+  },
   checkUsername: (username: string) =>
     api.get(`/auth/check-username?username=${encodeURIComponent(username)}`).then(unwrap),
   updateProfile: (data: {
@@ -251,9 +252,11 @@ export const authApi = {
     newFullName?: string;
     currentPassword?: string;
     newPassword?: string;
-  }) => api.put('/auth/profile', data).then(unwrap),
-  sendForgotPasswordOtp: (email: string) =>
-    api.post('/auth/forgot-password/send-otp', { email }).then(unwrap),
+  }) => api.put('/auth/profile', data).then(unwrap<AuthResponse>),
+  sendForgotPasswordOtp: async (email: string) => {
+    await requirePrivateWorkspaces();
+    return api.post('/auth/forgot-password/send-otp', { email }).then(unwrap);
+  },
   verifyOtpAndResetPassword: (data: {
     email: string;
     otp: string;
@@ -281,7 +284,7 @@ export const godownApi = {
       return normalizeList(res, normalizeGodown);
     }),
   getAllList: (skipCache = true) =>
-    cachedGet('/hubs/', { skipCache: skipCache !== false }, 5000).then((res: any) => {
+    cachedGet('/hubs/all/', { skipCache: skipCache !== false }, 5000).then((res: any) => {
       const list = res?.results || (Array.isArray(res) ? res : res?.content || []);
       return list.map(normalizeGodown);
     }),
@@ -524,7 +527,8 @@ export const expenseApi = {
     const payload = {
       godownId: data.godownId ? Number(data.godownId) : null,
       category: data.category || 'ELECTRICITY',
-      billResponsibility: data.billResponsibility || 'COMPANY',
+      title: data.title || data.category || 'Electricity',
+      responsibility: data.responsibility || data.billResponsibility || 'COMPANY',
       amount: Number(data.amount || 0),
       status: data.status || 'PENDING',
       billDate: data.billDate || data.expenseDate || new Date().toISOString().slice(0, 10),
@@ -652,20 +656,6 @@ export const reportApi = {
     cachedGet('/reports/summary', { params: { year }, skipCache }, 30000),
   getGodownPnl: (year?: number, skipCache = false) =>
     cachedGet('/reports/godown-pnl', { params: { year }, skipCache }, 30000),
-  exportCsvUrl: (params?: { year?: number; type?: 'total' | 'single'; hubId?: number | string } | number) => {
-    const q = new URLSearchParams();
-    if (typeof params === 'number') {
-      q.append('year', String(params));
-    } else {
-      if (params?.year) q.append('year', String(params.year));
-      if (params?.type) q.append('type', params.type);
-      if (params?.hubId) q.append('hubId', String(params.hubId));
-    }
-    const token = localStorage.getItem('token');
-    if (token) q.append('token', token);
-    const qs = q.toString();
-    return `${API_BASE_URL}/reports/export-csv${qs ? `?${qs}` : ''}`;
-  },
   downloadCsv: async (params?: { year?: number; type?: 'total' | 'single'; hubId?: number | string }) => {
     const q = new URLSearchParams();
     if (params?.year) q.append('year', String(params.year));

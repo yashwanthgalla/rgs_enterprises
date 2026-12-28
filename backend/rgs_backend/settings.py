@@ -1,5 +1,6 @@
 import os
 from pathlib import Path
+from cryptography.fernet import Fernet
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -8,12 +9,24 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Load environment variables from .env file
 load_dotenv(BASE_DIR / '.env')
 
-# Quick-start development settings - unsuitable for production
-SECRET_KEY = os.getenv('SECRET_KEY', 'django-insecure-rgs-enterprises-secret-key-prod-2026!')
+SECRET_KEY = os.getenv('DJANGO_SECRET_KEY') or os.getenv('SECRET_KEY')
+JWT_SECRET = os.getenv('JWT_SECRET')
+if not SECRET_KEY or not JWT_SECRET or SECRET_KEY == JWT_SECRET:
+    raise RuntimeError('Set distinct DJANGO_SECRET_KEY and JWT_SECRET environment variables.')
 
-DEBUG = os.getenv('DEBUG', 'True').lower() in ('true', '1', 't')
-
-ALLOWED_HOSTS = ['*']
+LEGACY_CCTV_SECRET = os.getenv('LEGACY_CCTV_SECRET') or SECRET_KEY
+FERNET_KEY = os.getenv('FERNET_KEY')
+if not FERNET_KEY or FERNET_KEY in (JWT_SECRET, SECRET_KEY):
+    raise RuntimeError('Set a dedicated FERNET_KEY for CCTV passwords.')
+Fernet(FERNET_KEY)  # Validate the format before accepting any requests.
+EXECUTIVE_USER_IDS = {
+    int(value) for value in os.getenv('EXECUTIVE_USER_IDS', '').split(',') if value.strip()
+}
+DEBUG = os.getenv('DEBUG', 'False').lower() in ('true', '1', 't')
+ALLOWED_HOSTS = [
+    host.strip() for host in os.getenv('ALLOWED_HOSTS', 'localhost,127.0.0.1,.vercel.app').split(',')
+    if host.strip()
+]
 
 # Application definition
 INSTALLED_APPS = [
@@ -29,6 +42,7 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
+    'api.middleware.private_api_responses',
     'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
@@ -100,9 +114,9 @@ else:
         'default': {
             'ENGINE': 'django.db.backends.postgresql',
             'NAME': os.getenv('DB_NAME', 'postgres'),
-            'USER': os.getenv('DB_USER', 'postgres.gsnnpzbzdevsuupywwco'),
-            'PASSWORD': os.getenv('DB_PASSWORD', 'RGS@Enterprisesp5'),
-            'HOST': os.getenv('DB_HOST', 'aws-0-ap-southeast-2.pooler.supabase.com'),
+            'USER': os.getenv('DB_USER', ''),
+            'PASSWORD': os.getenv('DB_PASSWORD', ''),
+            'HOST': os.getenv('DB_HOST', ''),
             'PORT': os.getenv('DB_PORT', '5432'),
             'CONN_MAX_AGE': 0,
             'CONN_HEALTH_CHECKS': True,
@@ -152,7 +166,7 @@ DATA_UPLOAD_MAX_MEMORY_SIZE = 52428800
 FILE_UPLOAD_MAX_MEMORY_SIZE = 52428800
 
 # CORS Settings
-CORS_ALLOW_ALL_ORIGINS = True
+CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOW_CREDENTIALS = True
 CORS_ALLOW_HEADERS = [
     'accept',
@@ -191,27 +205,21 @@ REST_FRAMEWORK = {
         'api.authentication.JWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
-        'rest_framework.permissions.AllowAny',
+        'rest_framework.permissions.IsAuthenticated',
     ],
     'UNAUTHENTICATED_USER': None,
 }
 
 # JWT Settings
-JWT_SECRET = os.getenv('JWT_SECRET', '404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970')
 JWT_EXPIRATION_MS = int(os.getenv('JWT_EXPIRATION_MS', '86400000'))
-
-# Supabase Storage Settings
-SUPABASE_URL = os.getenv('SUPABASE_URL', 'https://ekkoeycylhhxykepbikl.supabase.co')
-SUPABASE_SERVICE_KEY = os.getenv('SUPABASE_SERVICE_KEY', 'sb_publishable_eUvog9Tlihv-uPTvLV6LGQ_tRRLHMNQ')
-STORAGE_BUCKET = os.getenv('STORAGE_BUCKET', 'godown-documents')
 
 # Brevo Mail Settings
 BREVO_API_KEY = os.getenv('BREVO_API_KEY', '')
 BREVO_SMTP_KEY = os.getenv('BREVO_SMTP_KEY', '')
-BREVO_SMTP_USER = os.getenv('BREVO_SMTP_USER', 'c106ae001@smtp-brevo.com')
+BREVO_SMTP_USER = os.getenv('BREVO_SMTP_USER', '')
 BREVO_SMTP_HOST = os.getenv('BREVO_SMTP_HOST', 'smtp-relay.brevo.com')
 BREVO_SMTP_PORT = int(os.getenv('BREVO_SMTP_PORT', 587))
-BREVO_SENDER_EMAIL = os.getenv('BREVO_SENDER_EMAIL', 'nagayashwanthgalla@outlook.com')
+BREVO_SENDER_EMAIL = os.getenv('BREVO_SENDER_EMAIL', '')
 BREVO_SENDER_NAME = os.getenv('BREVO_SENDER_NAME', 'RGS Enterprises')
 
 # Django Email Backend (Powered by Brevo SMTP)
@@ -222,13 +230,3 @@ EMAIL_USE_TLS = True
 EMAIL_HOST_USER = BREVO_SMTP_USER
 EMAIL_HOST_PASSWORD = BREVO_SMTP_KEY
 DEFAULT_FROM_EMAIL = f"{BREVO_SENDER_NAME} <{BREVO_SENDER_EMAIL}>"
-
-BILLING_ALERT_EMAIL = os.getenv('BILLING_ALERT_EMAIL', 'rgsenterprise2026@gmail.com')
-ALLOWED_RESET_EMAILS = [
-    e.strip().lower()
-    for e in os.getenv(
-        'ALLOWED_RESET_EMAILS',
-        'rgsenterprise2026@gmail.com,bschandrasekhar4@gmail.com,gprabhakar024@gmail.com,nagayashwanthgalla@gmail.com'
-    ).split(',')
-    if e.strip()
-]

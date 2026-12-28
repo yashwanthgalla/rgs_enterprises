@@ -1,7 +1,5 @@
+"""Use the same API whether started via config.wsgi or rgs_backend.wsgi."""
 import os
 
-environment = os.getenv('DJANGO_ENV', 'development').lower()
-if os.getenv('VERCEL') == '1' or environment == 'production':
-    from config.settings.production import *
-else:
-    from config.settings.development import *
+if os.environ.get('DJANGO_SETTINGS_MODULE') == 'config.settings':
+    from rgs_backend.settings import *

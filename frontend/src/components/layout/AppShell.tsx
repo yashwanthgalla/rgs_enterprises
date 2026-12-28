@@ -11,8 +11,10 @@ const FirstLoginModal = lazy(() =>
   import('../common/FirstLoginModal').then((m) => ({ default: m.FirstLoginModal }))
 );
 
+const currentYear = new Date().getFullYear();
+
 export const AppShell: React.FC = () => {
-  const { isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading, mustChangePassword } = useAuth();
   const location = useLocation();
 
   useEffect(() => {
@@ -31,27 +33,26 @@ export const AppShell: React.FC = () => {
     return <Navigate to="/login" replace />;
   }
 
-  const currentYear = 2026;
+  if (mustChangePassword) {
+    return <Suspense fallback={<PageSkeleton />}><FirstLoginModal /></Suspense>;
+  }
 
   return (
     <SidebarProvider>
-      {/* Background Brand Watermark */}
-      <div className="site-bg-watermark app-shell-watermark" aria-hidden="true" />
-
       <AppSidebar />
 
       <SidebarInset className="flex flex-col flex-1 relative z-10 min-h-screen bg-transparent">
         <Header />
 
-        <main className="flex-1 px-4 sm:px-6 lg:px-10 pt-2 pb-20 max-w-[1320px] w-full mx-auto">
+        <div className="workspace flex-1 min-w-0 px-4 sm:px-6 lg:px-9 pt-6 pb-12 max-w-[1320px] w-full mx-auto">
           <Suspense fallback={<PageSkeleton />}>
             <Outlet />
           </Suspense>
-        </main>
+        </div>
 
-        {/* Fixed Bottom Footer */}
-        <footer className="sticky bottom-0 z-20 mt-auto w-full bg-surface/90 backdrop-blur-md border-t border-border-ink/20">
-          <div className="px-4 sm:px-6 lg:px-10 py-2.5 max-w-[1320px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[12px] leading-[16px] text-muted">
+        {/* Footer */}
+        <footer className="mt-auto w-full border-t border-border-ink">
+          <div className="px-4 sm:px-6 lg:px-10 py-4 max-w-[1320px] w-full mx-auto flex flex-wrap items-center justify-between gap-2 text-[12px] leading-[16px] text-muted">
             <span className="truncate">
               © {currentYear} RGS ENTERPRISES. All rights reserved.
             </span>
@@ -67,9 +68,6 @@ export const AppShell: React.FC = () => {
         </footer>
       </SidebarInset>
 
-      <Suspense fallback={null}>
-        <FirstLoginModal />
-      </Suspense>
     </SidebarProvider>
   );
 };

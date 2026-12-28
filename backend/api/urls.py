@@ -18,8 +18,6 @@ urlpatterns = [
     path('auth/forgot-password/send-otp/', views.send_forgot_password_otp_view, name='forgot_password_send_otp_slash'),
     path('auth/forgot-password/verify-reset', views.verify_otp_and_reset_password_view, name='forgot_password_verify_reset'),
     path('auth/forgot-password/verify-reset/', views.verify_otp_and_reset_password_view, name='forgot_password_verify_reset_slash'),
-    path('auth/copy-otp', views.copy_otp_redirect_view, name='copy_otp_redirect'),
-    path('auth/copy-otp/', views.copy_otp_redirect_view, name='copy_otp_redirect_slash'),
 
     # Dashboard
     path('dashboard/stats', views.dashboard_stats_view, name='dashboard_stats'),
@@ -130,7 +128,7 @@ urlpatterns = [
     path('settings', views.settings_view, name='settings'),
     path('settings/', views.settings_view, name='settings_slash'),
 
-    # Direct Stateless Mailing (Exclusive to Sai Babu P)
+    # Direct Stateless Mailing (Executive accounts)
     path('mailing/send', views.send_mailing_view, name='send_mailing'),
     path('mailing/send/', views.send_mailing_view, name='send_mailing_slash'),
 ]

@@ -1,8 +1,7 @@
-import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
-import { User } from '../types';
-import { authApi } from '../services/api';
-import { queryClient, clearQueryCache } from '../api/queryClient';
-import { bootstrapSessionData } from '../api/bootstrap';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import type { AuthResponse, User } from '../types';
+import { authApi, clearApiCache } from '../services/api';
+import { queryClient } from '../api/queryClient';
 
 interface AuthContextType {
   user: User | null;
@@ -12,149 +11,76 @@ interface AuthContextType {
   mustChangePassword: boolean;
   login: (credentials: { username: string; password: string }) => Promise<User>;
   logout: () => void;
-  updateUser: (updatedUser: Partial<User>) => void;
-  setMustChangePassword: (must: boolean) => void;
+  updateUser: (session: AuthResponse) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function clearSession() {
+  sessionStorage.removeItem('token');
+  clearApiCache();
+  queryClient.clear();
+}
+
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const savedUser = localStorage.getItem('user');
-      return savedUser ? JSON.parse(savedUser) : null;
-    } catch {
-      return null;
-    }
-  });
-
-  const [token, setToken] = useState<string | null>(() => {
-    return localStorage.getItem('token');
-  });
-
-  const [mustChangePassword, setMustChangePassword] = useState<boolean>(() => {
-    try {
-      const savedUser = localStorage.getItem('user');
-      return savedUser ? !!JSON.parse(savedUser).mustChangePassword : false;
-    } catch {
-      return false;
-    }
-  });
-
-  // If token already exists in localStorage, do not block the UI with initial isLoading=true
-  const [isLoading, setIsLoading] = useState<boolean>(() => {
-    return !localStorage.getItem('token');
-  });
-
-  // Validate session on mount (silent background verification)
-  useEffect(() => {
-    let isMounted = true;
-    const initAuth = async () => {
-      const savedToken = localStorage.getItem('token');
-      if (savedToken) {
-        try {
-          const userData = (await authApi.me()) as any;
-          if (isMounted && userData) {
-            setUser(userData);
-            setMustChangePassword(!!userData.mustChangePassword);
-            localStorage.setItem('user', JSON.stringify(userData));
-            bootstrapSessionData(queryClient);
-          }
-        } catch {
-          // Token expired or invalid
-          if (isMounted) {
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
-            setToken(null);
-            setUser(null);
-          }
-        }
-      }
-      if (isMounted) {
-        setIsLoading(false);
-      }
-    };
-
-    initAuth();
-
-    const handleUnauthorized = () => {
-      setToken(null);
-      setUser(null);
-      setMustChangePassword(false);
-    };
-    window.addEventListener('auth:unauthorized', handleUnauthorized);
-
-    return () => {
-      isMounted = false;
-      window.removeEventListener('auth:unauthorized', handleUnauthorized);
-    };
-  }, []);
-
-  const login = useCallback(async (credentials: { username: string; password: string }): Promise<User> => {
-    const res = await authApi.login(credentials);
-    const authData = res as any;
-    const newToken = authData.token;
-    const userPayload = authData.user || authData;
-    const userObj: User = {
-      id: userPayload.id || 1,
-      username: userPayload.username,
-      email: userPayload.email,
-      fullName: userPayload.fullName || userPayload.username || 'Administrator',
-      role: (userPayload.role as any) || 'ADMIN',
-      mustChangePassword: !!(authData.mustChangePassword ?? userPayload.mustChangePassword),
-    };
-
-    localStorage.setItem('token', newToken);
-    localStorage.setItem('user', JSON.stringify(userObj));
-    setToken(newToken);
-    setUser(userObj);
-    setMustChangePassword(!!userObj.mustChangePassword);
-    setIsLoading(false);
-    bootstrapSessionData(queryClient);
-
-    return userObj;
-  }, []);
+  const [user, setUser] = useState<User | null>(null);
+  const [isLoading, setIsLoading] = useState(() => !!sessionStorage.getItem('token'));
+  const mustChangePassword = !!user?.mustChangePassword;
 
   const logout = useCallback(() => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    setToken(null);
+    clearSession();
     setUser(null);
-    setMustChangePassword(false);
-    clearQueryCache();
+    setIsLoading(false);
   }, []);
 
-  const updateUser = useCallback((updatedFields: Partial<User>) => {
-    setUser((prev) => {
-      if (!prev) return null;
-      const updated = { ...prev, ...updatedFields };
-      localStorage.setItem('user', JSON.stringify(updated));
-      return updated;
-    });
+  useEffect(() => {
+    let current = true;
+    const saved = sessionStorage.getItem('token');
+    if (saved) {
+      authApi.me().then((profile) => {
+        if (!current || saved !== sessionStorage.getItem('token')) return;
+        setUser(profile);
+        setIsLoading(false);
+      }).catch(() => {
+        if (current && saved === sessionStorage.getItem('token')) logout();
+      });
+    }
+    window.addEventListener('auth:unauthorized', logout);
+    return () => {
+      current = false;
+      window.removeEventListener('auth:unauthorized', logout);
+    };
+  }, [logout]);
+
+  const updateUser = useCallback((session: AuthResponse) => {
+    if (!session.token || !session.user?.id || !session.user.role) {
+      throw new Error('Incomplete sign-in response.');
+    }
+    sessionStorage.setItem('token', session.token);
+    setUser(session.user);
+    setIsLoading(false);
+    return session.user;
   }, []);
 
-  const value = useMemo(
-    () => ({
-      user,
-      token,
-      isAuthenticated: !!token && !!user,
-      isLoading,
-      mustChangePassword,
-      login,
-      logout,
-      updateUser,
-      setMustChangePassword,
-    }),
-    [user, token, isLoading, mustChangePassword, login, logout, updateUser]
+  const login = useCallback(async (credentials: { username: string; password: string }) => {
+    const session = await authApi.login(credentials);
+    clearSession();
+    return updateUser(session);
+  }, [updateUser]);
+
+  const token = sessionStorage.getItem('token');
+  return (
+    <AuthContext.Provider value={{
+      user, token, isAuthenticated: !!token && !!user, isLoading, mustChangePassword,
+      login, logout, updateUser,
+    }}>
+      <React.Fragment key={user?.id ?? 'signed-out'}>{children}</React.Fragment>
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };
 
 export const useAuth = () => {
   const context = useContext(AuthContext);
-  if (!context) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
+  if (!context) throw new Error('useAuth must be used within an AuthProvider');
   return context;
 };

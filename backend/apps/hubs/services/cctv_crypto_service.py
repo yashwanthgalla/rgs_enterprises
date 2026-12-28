@@ -12,8 +12,7 @@ from apps.hubs.models import Hub, HubCCTVCredential
 def get_fernet_instance() -> Fernet:
     key = getattr(settings, 'FERNET_KEY', None) or os.environ.get('FERNET_KEY')
     if not key:
-        # Fallback for dev/testing only
-        key = b'Vv1b37ZJqgQ7K5f09e2O5-N7N8q2jR6_lU0Z2p8n4W8='
+        raise ValueError('Set FERNET_KEY before using CCTV credentials.')
     if isinstance(key, str):
         key = key.encode('utf-8')
     return Fernet(key)

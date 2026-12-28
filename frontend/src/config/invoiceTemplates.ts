@@ -19,21 +19,7 @@ export interface StateInvoiceTemplate {
   defaultInvoiceFor: string;
   defaultHsnCode: string;
   defaultNotes: string;
-  panNumber: string;
-  bankName: string;
-  bankAccount: string;
-  ifscCode: string;
 }
-
-export const COMMON_VENDOR_BANK = {
-  vendorName: 'RGS Enterprises',
-  billedToName: 'Flipkart India Private Limited',
-  hsnCode: '998599',
-  panNumber: 'FLAPS7309C',
-  bankName: 'CANARA BANK',
-  bankAccount: '120042240312',
-  ifscCode: 'CNRB0008642',
-};
 
 export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTemplate> = {
   TG: {
@@ -42,25 +28,19 @@ export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTe
     prefix: 'RGSTG',
     sampleReference: 'RGSTG0046',
     baselineSeq: 46,
-    billedToName: 'Flipkart India Private Limited',
-    billedToAddress:
-      'Building No,/Flat No: Survey No 696\nRoad/Street: Gundlapochampalli Village\nCity/Town Village: Medchal Mandal\nDistrict: Medchal Malkajgiri',
+    billedToName: '',
+    billedToAddress: '',
     billedToState: 'Telangana',
-    billedToPincode: '501401',
-    billedToGstin: '36AABCF8078M1Z2',
+    billedToPincode: '',
+    billedToGstin: '',
     vendorName: 'RGS Enterprises',
-    vendorAddress:
-      'Floor No.: Ground Floor\nBuilding No./FlatNo.: H No- 350\nName Of Premises/Building: Ramachandrapuram\nRoad/Street: LIG Colony Road\nCity/Town/Village: Hyderabad\nDistrict: Sangareddy\nState: Telangana.',
+    vendorAddress: '',
     vendorState: 'Telangana',
-    vendorPincode: '502032',
-    vendorGstin: '36FLAPS7309C1Z4',
+    vendorPincode: '',
+    vendorGstin: '',
     defaultInvoiceFor: 'OSH',
     defaultHsnCode: '998599',
     defaultNotes: 'Warehouse maintenance charges.',
-    panNumber: 'FLAPS7309C',
-    bankName: 'CANARA BANK',
-    bankAccount: '120042240312',
-    ifscCode: 'CNRB0008642',
   },
   KA: {
     stateCode: 'KA',
@@ -68,25 +48,19 @@ export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTe
     prefix: 'RGSKA',
     sampleReference: 'RGSKA0013',
     baselineSeq: 13,
-    billedToName: 'Flipkart India Private Limited',
-    billedToAddress:
-      'Building No./Flat No.: ALYSSA, BEGONIA AND CLOVER\nName Of Premises/Building: EMBASSY TECH VILLAGE OUTER RING ROAD\nRoad/Street: DEVARABEESANAHALLI VILLAGE VARTHUR HOBLI\nCity/Town/Village: BENGALURU\nDistrict: Bengaluru Rural\nState: Karnataka',
+    billedToName: '',
+    billedToAddress: '',
     billedToState: 'KARNATAKA',
-    billedToPincode: '560103',
-    billedToGstin: '29AABCF8078M1ZX',
+    billedToPincode: '',
+    billedToGstin: '',
     vendorName: 'RGS Enterprises',
-    vendorAddress:
-      'Building No./Flat No.: No.13\nName Of Premises/Building: Malleswara Nilaya.\nRoad/Street: Nimbekaipura Road\nLocality/Sub Locality: Anjanadri RR residency layout, Huskur Village\nCity/Town/Village: Bengaluru\nDistrict: Bengaluru Urban\nState: Karnataka\nPIN Code: 560049',
+    vendorAddress: '',
     vendorState: 'Karnataka',
-    vendorPincode: '560049',
-    vendorGstin: '29FLAPS7309C1ZZ',
+    vendorPincode: '',
+    vendorGstin: '',
     defaultInvoiceFor: 'OSH',
     defaultHsnCode: '998599',
     defaultNotes: 'Hub Maintenance Charges for the month',
-    panNumber: 'FLAPS7309C',
-    bankName: 'CANARA BANK',
-    bankAccount: '120042240312',
-    ifscCode: 'CNRB0008642',
   },
   AP: {
     stateCode: 'AP',
@@ -94,25 +68,19 @@ export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTe
     prefix: 'RGSAP',
     sampleReference: 'RGSAP0048',
     baselineSeq: 48,
-    billedToName: 'Flipkart India Private Limited',
-    billedToAddress:
-      'Building No./Flat No.: Survey No- 62/2b 62/3b-1 73/1\nRoad/Street: Vedurupavuluru\nCity/Town/Village: Ganavaram Mandal, Vijaywada\nDistrict: Krishna\nState: Andhra Pradesh',
+    billedToName: '',
+    billedToAddress: '',
     billedToState: 'Andhra Pradesh',
-    billedToPincode: '521107',
-    billedToGstin: '37AABCF8078M1Z0',
+    billedToPincode: '',
+    billedToGstin: '',
     vendorName: 'RGS Enterprises',
-    vendorAddress:
-      'House No.: 1-33-177\nArea: Sai mandir Bypass Area - KPL\nRoad: Saimandir Bypass Road\nRevenue Ward: 1-33\nVTC: Kondapalle\nP.O.: Kandapalli\nDistrict: N. T. R.\nState: Andhra Pradesh',
+    vendorAddress: '',
     vendorState: 'Andhra Pradesh',
-    vendorPincode: '521228',
-    vendorGstin: '37FLAPS7309C1Z2',
+    vendorPincode: '',
+    vendorGstin: '',
     defaultInvoiceFor: 'OSH',
     defaultHsnCode: '998599',
     defaultNotes: 'Warehouse maintenance charges',
-    panNumber: 'FLAPS7309C',
-    bankName: 'CANARA BANK',
-    bankAccount: '120042240312',
-    ifscCode: 'CNRB0008642',
   },
 };
 
@@ -250,10 +218,10 @@ export function normalizeTaxInvoice(raw: any): TaxInvoice {
     totalGstAmount: Number(raw.totalGstAmount || 0),
     totalAmountAfterTax: Number(raw.totalAmountAfterTax || 0),
     grandTotalRounded: Number(raw.grandTotalRounded || 0),
-    panNumber: raw.panNumber || COMMON_VENDOR_BANK.panNumber,
-    bankName: raw.bankName || COMMON_VENDOR_BANK.bankName,
-    bankAccount: raw.bankAccount || COMMON_VENDOR_BANK.bankAccount,
-    ifscCode: raw.ifscCode || COMMON_VENDOR_BANK.ifscCode,
+    panNumber: raw.panNumber || '',
+    bankName: raw.bankName || '',
+    bankAccount: raw.bankAccount || '',
+    ifscCode: raw.ifscCode || '',
     status: raw.status || 'GENERATED',
     createdAt: raw.createdAt,
     updatedAt: raw.updatedAt,

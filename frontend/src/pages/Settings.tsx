@@ -68,16 +68,7 @@ export const Settings: React.FC = () => {
       };
 
       const res = await authApi.updateProfile(payload);
-      if (res && (res as any).token) {
-        localStorage.setItem('token', (res as any).token);
-      }
-
-      updateUser({
-        username: profileData.username.trim(),
-        email: profileData.email.trim(),
-        fullName: profileData.fullName.trim(),
-        mustChangePassword: false,
-      });
+      updateUser(res);
 
       success('Profile details updated successfully!');
     } catch (err: any) {
@@ -126,8 +117,8 @@ export const Settings: React.FC = () => {
       return;
     }
 
-    if (!newPassword || newPassword.length < 6) {
-      setOtpError('New password must be at least 6 characters long.');
+    if (!newPassword || newPassword.length < 8) {
+      setOtpError('New password must be at least 8 characters long.');
       return;
     }
 

@@ -1,5 +1,6 @@
 export interface User {
   id: number;
+  isExecutive?: boolean;
   username?: string;
   email: string;
   fullName: string;

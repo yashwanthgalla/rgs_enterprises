@@ -1,4 +1,5 @@
 import React, { useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -52,9 +53,9 @@ export const Modal: React.FC<ModalProps> = ({
     '4xl': 'max-w-4xl',
   };
 
-  return (
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-[100] flex items-center justify-center p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="modal-heading"
@@ -73,7 +74,7 @@ export const Modal: React.FC<ModalProps> = ({
           )
         )}
       >
-        <div className="flex items-start justify-between gap-4 px-6 py-5 lg:px-7 border-b border-border-ink/25">
+        <div className="flex items-start justify-between gap-4 px-4 py-4 sm:px-6 lg:px-7 border-b border-border-ink/25">
           <div className="min-w-0">
             <h3
               id="modal-heading"
@@ -97,10 +98,11 @@ export const Modal: React.FC<ModalProps> = ({
           </button>
         </div>
 
-        <div className="p-6 lg:p-7 overflow-y-auto flex-1">
+        <div className="p-4 sm:p-6 lg:p-7 overflow-y-auto flex-1">
           {children}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

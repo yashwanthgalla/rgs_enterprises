@@ -1,3 +1,5 @@
+> **Current deployment** · Follow [Private workspaces](backend/PRIVATE_WORKSPACES.md) for the Django API and PostgreSQL upgrade. The older schema instructions below refer to a different table layout.
+
 # Hub Management Update & Finance Module Documentation
 
 ## 1. Summary of Changes

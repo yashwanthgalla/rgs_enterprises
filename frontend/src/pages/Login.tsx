@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Navigate, useNavigate } from 'react-router-dom';
 import { Lock, Mail, ArrowRight, ShieldCheck, Eye, EyeOff, KeyRound, CheckCircle2, ArrowLeft, RefreshCw, Copy, Clipboard } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Input, FormField } from '../components/ui/Input';
@@ -7,11 +7,13 @@ import { Modal } from '../components/ui/Modal';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { useSettings } from '../context/SettingsContext';
-import { authApi } from '../services/api';
+import { authApi, WorkspaceUpgradeRequired } from '../services/api';
+
+const currentYear = new Date().getFullYear();
 
 export const Login: React.FC = () => {
   const navigate = useNavigate();
-  const { login } = useAuth();
+  const { login, isAuthenticated, isLoading } = useAuth();
   const { error: toastError, success: toastSuccess } = useToast();
   const { settings } = useSettings();
 
@@ -54,9 +56,10 @@ export const Login: React.FC = () => {
       toastSuccess(`Welcome back, ${displayName}!`);
       navigate('/', { replace: true });
     } catch (err: any) {
-      console.error('Login error:', err);
       let msg = 'Authentication failed. Please verify your credentials.';
-      if (err.response?.data?.message) {
+      if (err instanceof WorkspaceUpgradeRequired) {
+        msg = err.message;
+      } else if (err.response?.data?.message) {
         msg = err.response.data.message;
       } else if (err.message && err.message.includes('Network Error')) {
         msg = 'Unable to connect to the backend server. Please verify your internet connection.';
@@ -93,9 +96,8 @@ export const Login: React.FC = () => {
       const res: any = await authApi.sendForgotPasswordOtp(forgotEmail.trim().toLowerCase());
       setSessionToken(res.sessionToken || '');
       setForgotStep(2);
-      toastSuccess('Verification OTP sent successfully! Please check your inbox.');
+      toastSuccess('If the email is registered, a code will arrive shortly.');
     } catch (err: any) {
-      console.error('Send OTP error:', err);
       const msg = err.response?.data?.message || err.message || 'Failed to send OTP. Please try again.';
       setForgotError(msg);
       toastError(msg);
@@ -137,7 +139,6 @@ export const Login: React.FC = () => {
       setPassword('');
       setIsForgotModalOpen(false);
     } catch (err: any) {
-      console.error('Verify OTP error:', err);
       const msg = err.response?.data?.message || err.message || 'OTP verification failed or expired.';
       setForgotError(msg);
       toastError(msg);
@@ -146,38 +147,17 @@ export const Login: React.FC = () => {
     }
   };
 
+  if (isLoading) return null;
+  if (isAuthenticated) return <Navigate to="/" replace />;
+
   return (
-    <div className="min-h-screen w-full flex flex-col justify-center items-center p-4 sm:p-6 bg-bg text-text selection:bg-brand selection:text-brand-contrast relative overflow-hidden">
-      {/* Background Brand Watermark */}
-      <div className="site-bg-watermark" aria-hidden="true" />
-
-      <div className="relative z-10 w-full max-w-md">
-        {/* Brand Header */}
-        <div className="text-center mb-8">
-          <div className="inline-flex items-center justify-center w-20 h-20 rounded-xl overflow-hidden mb-4 border border-border-ink bg-surface-raised shadow-card">
-            <img
-              src="/2.jpeg"
-              alt="RGS Enterprises Logo"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <h1 className="text-[32px] leading-[38px] font-light tracking-[-0.02em] text-text">
-            {settings.companyName || 'RGS ENTERPRISES'}
-          </h1>
-          <p className="text-[12px] leading-[16px] text-muted mt-1 font-medium tracking-wide">
-            RGS ENTERPRISES • Enterprise Hub Operations
-          </p>
-        </div>
-
-        {/* Solid Opaque Form Card */}
-        <div className="p-8 rounded-xl bg-surface-raised opacity-100 border border-border-ink shadow-card animate-scaleUp">
-          <div className="mb-6">
-            <h2 className="text-[22px] leading-[28px] font-normal text-text">
-              Sign In
-            </h2>
-            <p className="text-[13px] leading-[18px] text-muted mt-0.5">
-              Enter your authorized administrator credentials
-            </p>
+    <div className="sign-in min-h-svh w-full flex flex-col justify-center items-center p-4 sm:p-6 bg-bg text-text selection:bg-brand selection:text-brand-contrast relative overflow-hidden">
+      <div className="relative w-full max-w-[420px]">
+        <div className="sign-in-panel rounded-[30px] p-6 sm:p-9 animate-scaleUp">
+          <div className="text-center mb-7">
+            <img src="/2.jpeg" alt="" className="mx-auto mb-4 w-[68px] h-[68px] rounded-[18px] shadow-card" />
+            <h1 className="text-[29px] leading-tight tracking-[-.04em] font-semibold">{settings.companyName}</h1>
+            <p className="text-[14px] text-muted mt-1.5">Sign in to your workspace</p>
           </div>
 
           {errorMessage && (
@@ -188,11 +168,11 @@ export const Login: React.FC = () => {
           )}
 
           <form onSubmit={handleLogin} className="space-y-4">
-            <FormField label="Username or Email" required>
+            <FormField label="Username or email" htmlFor="username">
               <div className="relative">
                 <Input
                   type="text"
-                  autoComplete="username"
+                  id="username" autoComplete="username"
                   placeholder="Enter username or email"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -203,11 +183,11 @@ export const Login: React.FC = () => {
               </div>
             </FormField>
 
-            <FormField label="Password" required>
+            <FormField label="Password" htmlFor="password">
               <div className="relative">
                 <Input
                   type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
+                  id="password" autoComplete="current-password"
                   placeholder="Enter password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -244,25 +224,25 @@ export const Login: React.FC = () => {
                 className="w-full"
                 icon={<ArrowRight className="w-4 h-4" aria-hidden="true" />}
               >
-                Sign In to Dashboard
+                Sign in
               </Button>
             </div>
           </form>
 
           <div className="mt-6 pt-5 border-t border-border flex items-center justify-center gap-2 text-[12px] text-muted">
             <ShieldCheck className="w-3.5 h-3.5 text-status-active" aria-hidden="true" />
-            <span>End-to-End Encrypted Session</span>
+            <span>Your workspace is private to your account</span>
           </div>
         </div>
 
         {/* Footer info */}
         <p className="text-center text-[12px] text-muted mt-6">
-          © 2026 RGS Enterprises. All rights reserved.
+          © {currentYear} RGS Enterprises. All rights reserved.
         </p>
       </div>
 
       {/* ========================================================================= */}
-      {/* FORGOT PASSWORD MODAL (Secure OTP Stateless Verification)                */}
+      {/* FORGOT PASSWORD MODAL (Email verification)                */}
       {/* ========================================================================= */}
       <Modal
         isOpen={isForgotModalOpen}
@@ -270,7 +250,7 @@ export const Login: React.FC = () => {
         title={forgotStep === 1 ? 'Reset Password' : 'Enter Verification Code'}
         description={
           forgotStep === 1
-            ? 'Enter your registered email to receive a secure 6-digit OTP dispatched from nagayashwanthgalla@outlook.com.'
+            ? 'Enter your registered email to receive a six-digit code.'
             : `Enter the 6-digit OTP dispatched to ${forgotEmail} and set your new password.`
         }
       >
@@ -300,7 +280,7 @@ export const Login: React.FC = () => {
               </FormField>
 
               <p className="text-[12px] text-muted leading-relaxed">
-                Security note: OTP email is dispatched from <strong className="text-text font-medium">nagayashwanthgalla@outlook.com</strong> directly to the receiver email entered above. The verification code is valid for 10 minutes.
+                The code expires in 10 minutes. Requesting a new one replaces the old code.
               </p>
 
               <div className="flex justify-end gap-2.5 pt-3 border-t border-border/70">

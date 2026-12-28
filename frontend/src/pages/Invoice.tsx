@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Navigate } from 'react-router-dom';
 import {
   FileText,
   Download,
@@ -16,6 +17,7 @@ import {
 import { financeApi, godownApi } from '../services/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { isExecutiveMember } from '../utils/accessControl';
 import type { Godown, TaxInvoice, TaxInvoiceStateCode } from '../types';
 import {
   INVOICE_STATE_OPTIONS,
@@ -170,7 +172,8 @@ function createInitialForm(
 export const Invoice: React.FC = () => {
   const { user } = useAuth();
   const { toast } = useToast();
-  const canEdit = user?.role === 'ADMIN' || user?.role === 'MANAGER';
+  const isAuthorizedExecutive = isExecutiveMember(user);
+  const canEdit = isAuthorizedExecutive && (user?.role === 'ADMIN' || user?.role === 'MANAGER');
 
   const [hubs, setHubs] = useState<Godown[]>([]);
   const [invoices, setInvoices] = useState<TaxInvoice[]>([]);
@@ -247,8 +250,9 @@ export const Invoice: React.FC = () => {
   }, [editingId, toast]);
 
   useEffect(() => {
+    if (!isAuthorizedExecutive) return;
     loadData();
-  }, [loadData]);
+  }, [isAuthorizedExecutive, loadData]);
 
   // Auto-recompute tax amounts whenever Base Amount or % rates change (unless manually overridden)
   const applyCalculatedTaxes = useCallback(
@@ -680,6 +684,10 @@ export const Invoice: React.FC = () => {
     });
     return counts;
   }, [invoices]);
+
+  if (!isAuthorizedExecutive) {
+    return <Navigate to="/" replace />;
+  }
 
   return (
     <div className="space-y-6 animate-fadeIn">

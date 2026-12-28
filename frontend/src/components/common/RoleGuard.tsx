@@ -1,7 +1,7 @@
 import React from 'react';
 import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { isExecutiveMember } from '../../utils/accessControl';
+import { canManageUserCredentials, isExecutiveMember } from '../../utils/accessControl';
 import { ShieldX } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -9,12 +9,14 @@ import { Card } from '../ui/Card';
 interface RoleGuardProps {
   allowedRoles: ('ADMIN' | 'MANAGER' | 'VIEWER')[];
   executiveOnly?: boolean;
+  saiBabuOnly?: boolean;
   children: React.ReactNode;
 }
 
 export const RoleGuard: React.FC<RoleGuardProps> = ({
   allowedRoles,
   executiveOnly = false,
+  saiBabuOnly = false,
   children,
 }) => {
   const { user, isAuthenticated, isLoading } = useAuth();
@@ -29,6 +31,10 @@ export const RoleGuard: React.FC<RoleGuardProps> = ({
   }
 
   if (executiveOnly && !isExecutiveMember(user)) {
+    return <Navigate to="/" replace />;
+  }
+
+  if (saiBabuOnly && !canManageUserCredentials(user)) {
     return <Navigate to="/" replace />;
   }
 

@@ -221,3 +221,116 @@ class PrivateWorkspaceTests(TestCase):
         call_command('workspace_account', '--create', 'new-user', '--role', 'MANAGER',
                      '--email', 'new-user@example.org')
         self.assertTrue(AppUser.objects.get(username='new-user').must_change_password)
+
+    def test_sai_babu_user_credentials_provisioning_and_isolation(self):
+        AppUser.objects.create(
+            username='Sai Babu P',
+            full_name='Sai Babu P',
+            email='rgsenterprise2026@gmail.com',
+            role='ADMIN',
+            must_change_password=False,
+            password_hash=bcrypt.hashpw(b'Local-Test-Only', bcrypt.gensalt(4)).decode(),
+        )
+        sai = self.login('Sai Babu P')
+        viewer = self.login('viewer')
+
+        self.assertFalse(self.read(self.a, 'auth/me')['canManageUsers'])
+        self.assertFalse(self.read(self.b, 'auth/me')['canManageUsers'])
+        self.assertFalse(self.read(viewer, 'auth/me')['canManageUsers'])
+        self.assertTrue(self.read(sai, 'auth/me')['canManageUsers'])
+
+        for other in (self.a, self.b, viewer):
+            self.assertEqual(other.get('/api/v1/admin/users').status_code, 403)
+            self.assertEqual(other.post('/api/v1/admin/users', {'username': 'x', 'password': 'TempPass1'}, format='json').status_code, 403)
+            self.assertEqual(other.post('/api/v1/admin/users/2/reset-password', {'password': 'TempPass1'}, format='json').status_code, 403)
+            self.assertEqual(other.delete('/api/v1/admin/users/2').status_code, 403)
+
+        created_resp = sai.post('/api/v1/admin/users', {'username': 'ops-staff', 'password': 'TempPass1'}, format='json')
+        self.assertEqual(created_resp.status_code, 201, created_resp.content)
+        created = created_resp.json()['data']
+        self.assertEqual(created['username'], 'ops-staff')
+        self.assertEqual(created['fullName'], 'ops-staff')
+        self.assertEqual(created['role'], 'ADMIN')
+        self.assertIsNone(created['email'])
+        self.assertTrue(created['mustChangePassword'])
+
+        self.assertEqual(sai.post('/api/v1/admin/users', {'username': 'ops-staff', 'password': 'TempPass1'}, format='json').status_code, 400)
+        self.assertEqual(sai.post('/api/v1/admin/users', {'username': 'shortpw', 'password': '123'}, format='json').status_code, 400)
+
+        staff_client = APIClient()
+        staff_login = staff_client.post('/api/v1/auth/login', {'username': 'ops-staff', 'password': 'TempPass1'}, format='json')
+        self.assertEqual(staff_login.status_code, 200, staff_login.content)
+        self.assertTrue(staff_login.json()['data']['user']['mustChangePassword'])
+        self.assertFalse(staff_login.json()['data']['user']['canManageUsers'])
+        staff_client.credentials(HTTP_AUTHORIZATION='Bearer ' + staff_login.json()['data']['token'])
+        self.assertEqual(staff_client.get('/api/v1/admin/users').status_code, 403)
+
+        updated = staff_client.put('/api/v1/auth/profile', {'newPassword': 'CustomWishPass99!'}, format='json')
+        self.assertEqual(updated.status_code, 200, updated.content)
+        self.assertFalse(updated.json()['data']['user']['mustChangePassword'])
+        self.assertEqual(staff_client.get('/api/v1/hubs').status_code, 401)
+
+        relogin = APIClient().post('/api/v1/auth/login', {'username': 'ops-staff', 'password': 'CustomWishPass99!'}, format='json')
+        self.assertEqual(relogin.status_code, 200, relogin.content)
+        self.assertFalse(relogin.json()['data']['user']['mustChangePassword'])
+
+        reset = sai.post(f"/api/v1/admin/users/{created['id']}/reset-password", {'password': 'ResetTemp1'}, format='json')
+        self.assertEqual(reset.status_code, 200, reset.content)
+        self.assertTrue(reset.json()['data']['mustChangePassword'])
+
+        sai_id = self.read(sai, 'auth/me')['id']
+        self.assertEqual(sai.delete(f'/api/v1/admin/users/{sai_id}').status_code, 400)
+        self.assertEqual(sai.delete('/api/v1/admin/users/1').status_code, 400)
+        self.assertEqual(sai.delete(f"/api/v1/admin/users/{created['id']}").status_code, 200)
+
+    @override_settings(EXECUTIVE_USER_IDS=set())
+    @patch('api.views.send_brevo_email', return_value=True)
+    def test_invoice_and_mailing_restricted_to_sai_babu_and_yashwanth(self, send_mail):
+        for uname, full_name, email, role in (
+            ('Sai Babu P', 'Sai Babu P', 'rgsenterprise2026@gmail.com', 'ADMIN'),
+            ('yashwanth', 'Naga Yashwanth Galla', 'nagayashwanthgalla@gmail.com', 'ADMIN'),
+            ('B Chandrasekhar', 'B Chandrasekhar', 'bschandrasekhar4@gmail.com', 'ADMIN'),
+            ('gprabhakar', 'G Prabhakar', 'gprabhakar024@gmail.com', 'ADMIN'),
+            ('ops-manager', 'Ops Manager', 'ops@example.org', 'MANAGER'),
+        ):
+            AppUser.objects.create(
+                username=uname,
+                full_name=full_name,
+                email=email,
+                role=role,
+                must_change_password=False,
+                password_hash=bcrypt.hashpw(b'Local-Test-Only', bcrypt.gensalt(4)).decode(),
+            )
+
+        sai = self.login('Sai Babu P')
+        yash = self.login('yashwanth')
+        chandra = self.login('B Chandrasekhar')
+        prabhakar = self.login('gprabhakar')
+        manager = self.login('ops-manager')
+        viewer = self.login('viewer')
+
+        self.assertTrue(self.read(sai, 'auth/me')['isExecutive'])
+        self.assertTrue(self.read(yash, 'auth/me')['isExecutive'])
+        for denied in (self.a, self.b, chandra, prabhakar, manager, viewer):
+            self.assertFalse(self.read(denied, 'auth/me')['isExecutive'])
+            self.assertEqual(denied.get('/api/v1/finance/tax-invoices').status_code, 403)
+            self.assertEqual(denied.get('/api/v1/finance/tax-invoices/next-number?state=Telangana').status_code, 403)
+            self.assertEqual(
+                denied.post(
+                    '/api/v1/mailing/send',
+                    {'to': 'recipient@example.org', 'subject': 'Test', 'message': 'Body'},
+                    format='json',
+                ).status_code,
+                403,
+            )
+
+        for allowed in (sai, yash):
+            self.assertEqual(allowed.get('/api/v1/finance/tax-invoices').status_code, 200)
+            self.assertEqual(allowed.get('/api/v1/finance/tax-invoices/next-number?state=Telangana').status_code, 200)
+            res = allowed.post(
+                '/api/v1/mailing/send',
+                {'to': 'recipient@example.org', 'subject': 'Executive Memo', 'message': '<p>Hello</p>'},
+                format='json',
+            )
+            self.assertEqual(res.status_code, 200, res.content)
+        self.assertEqual(send_mail.call_count, 2)

@@ -1,3 +1,4 @@
+from django.conf import settings
 from rest_framework import permissions
 
 
@@ -52,3 +53,43 @@ class IsAdminOrReadOnly(permissions.BasePermission):
         if not (request.user and getattr(request.user, 'is_authenticated', False)):
             return False
         return request.method in permissions.SAFE_METHODS or request.user.role.upper() == 'ADMIN'
+
+
+SAI_BABU_EMAIL = 'rgsenterprise2026@gmail.com'
+SAI_BABU_USERNAMES = {'saibabu', 'sai babu p', 'sai babu'}
+YASHWANTH_EMAIL = 'nagayashwanthgalla@gmail.com'
+YASHWANTH_USERNAMES = {'yashwanth', 'naga yashwanth galla'}
+
+
+def is_sai_babu(user) -> bool:
+    """Only Sai Babu P can manage and provision user credentials."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'role', '').upper() != 'ADMIN':
+        return False
+    email = (getattr(user, 'email', None) or '').strip().lower()
+    username = (getattr(user, 'username', None) or '').strip().lower()
+    return email == SAI_BABU_EMAIL or username in SAI_BABU_USERNAMES
+
+
+def is_yashwanth(user) -> bool:
+    """Identify Yashwanth's administrator account."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'role', '').upper() != 'ADMIN':
+        return False
+    email = (getattr(user, 'email', None) or '').strip().lower()
+    username = (getattr(user, 'username', None) or '').strip().lower()
+    return email == YASHWANTH_EMAIL or username in YASHWANTH_USERNAMES
+
+
+def is_executive_member(user) -> bool:
+    """Invoice and Mailing are restricted to Sai Babu P and Yashwanth (plus configured EXECUTIVE_USER_IDS)."""
+    if not user or not getattr(user, 'is_authenticated', False):
+        return False
+    if getattr(user, 'role', '').upper() != 'ADMIN':
+        return False
+    if is_sai_babu(user) or is_yashwanth(user):
+        return True
+    configured_ids = getattr(settings, 'EXECUTIVE_USER_IDS', set())
+    return getattr(user, 'pk', None) in configured_ids

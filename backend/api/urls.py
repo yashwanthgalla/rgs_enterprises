@@ -131,5 +131,13 @@ urlpatterns = [
     # Direct Stateless Mailing (Executive accounts)
     path('mailing/send', views.send_mailing_view, name='send_mailing'),
     path('mailing/send/', views.send_mailing_view, name='send_mailing_slash'),
+
+    # Administration - User Credentials (Sai Babu P only)
+    path('admin/users', views.admin_users_view, name='admin_users'),
+    path('admin/users/', views.admin_users_view, name='admin_users_slash'),
+    path('admin/users/<int:pk>', views.admin_user_detail_view, name='admin_user_detail'),
+    path('admin/users/<int:pk>/', views.admin_user_detail_view, name='admin_user_detail_slash'),
+    path('admin/users/<int:pk>/reset-password', views.admin_user_reset_password_view, name='admin_user_reset_password'),
+    path('admin/users/<int:pk>/reset-password/', views.admin_user_reset_password_view, name='admin_user_reset_password_slash'),
 ]
 

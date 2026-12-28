@@ -6,6 +6,7 @@ from .models import (
 )
 from django.conf import settings
 from .ownership import owned
+from .permissions import is_executive_member, is_sai_babu
 
 
 class OwnedRelatedField(serializers.PrimaryKeyRelatedField):
@@ -18,9 +19,13 @@ class OwnedRelatedField(serializers.PrimaryKeyRelatedField):
 
 class AppUserSerializer(serializers.ModelSerializer):
     isExecutive = serializers.SerializerMethodField()
+    canManageUsers = serializers.SerializerMethodField()
 
     def get_isExecutive(self, user):
-        return user.role.upper() == 'ADMIN' and user.pk in settings.EXECUTIVE_USER_IDS
+        return is_executive_member(user)
+
+    def get_canManageUsers(self, user):
+        return is_sai_babu(user)
 
     fullName = serializers.CharField(source='full_name')
     mustChangePassword = serializers.BooleanField(source='must_change_password')
@@ -28,7 +33,7 @@ class AppUserSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AppUser
-        fields = ['id', 'username', 'email', 'fullName', 'role', 'isExecutive', 'mustChangePassword', 'createdAt']
+        fields = ['id', 'username', 'email', 'fullName', 'role', 'isExecutive', 'canManageUsers', 'mustChangePassword', 'createdAt']
 
 
 class HubBroadbandSerializer(serializers.ModelSerializer):

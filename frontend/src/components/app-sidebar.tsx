@@ -25,6 +25,7 @@ import {
   X,
   CornerDownLeft,
   Building2,
+  UserPlus,
 } from 'lucide-react';
 
 import {
@@ -47,7 +48,7 @@ import {
   useSidebar,
 } from '@/components/ui/sidebar';
 import { cn } from '@/lib/utils';
-import { isExecutiveMember } from '@/utils/accessControl';
+import { canManageUserCredentials, isExecutiveMember } from '@/utils/accessControl';
 import { useAuth } from '@/context/AuthContext';
 import { perfLogger } from '@/utils/perfLogger';
 import { queryClient, STALE_TIMES } from '@/api/queryClient';
@@ -74,6 +75,7 @@ const chunkPrefetchers: Record<string, () => Promise<unknown>> = {
   '/reports': () => import('../pages/Reports'),
   '/invoice': () => import('../pages/Invoice'),
   '/mailing': () => import('../pages/Mailing'),
+  '/administration/users': () => import('../pages/UserCredentials'),
   '/settings': () => import('../pages/Settings'),
 };
 
@@ -168,6 +170,7 @@ interface NavItemConfig {
   icon: React.ComponentType<{ className?: string }>;
   roles?: string[];
   executiveOnly?: boolean;
+  saiBabuOnly?: boolean;
   keywords?: string;
   isAvailableSoon?: boolean;
   children?: NavChildConfig[];
@@ -299,6 +302,15 @@ const ALL_NAV_ITEMS: NavItemConfig[] = [
   },
   {
     domain: 'system',
+    label: 'User Credentials',
+    path: '/administration/users',
+    icon: UserPlus,
+    roles: ['ADMIN'],
+    saiBabuOnly: true,
+    keywords: 'create user username password credentials access accounts',
+  },
+  {
+    domain: 'system',
     label: 'Settings',
     path: '/settings',
     icon: Settings,
@@ -323,6 +335,7 @@ export function AppSidebar() {
 
   const userRole = (user?.role || 'VIEWER').toUpperCase();
   const canAccessExecutive = isExecutiveMember(user);
+  const canCreateUsers = canManageUserCredentials(user);
 
   // Share query cache with Hubs page for live badge + Quick Jump search
   const hubsQuery = useQuery({
@@ -341,10 +354,11 @@ export function AppSidebar() {
     () =>
       ALL_NAV_ITEMS.filter((item) => {
         if (item.executiveOnly && !canAccessExecutive) return false;
+        if (item.saiBabuOnly && !canCreateUsers) return false;
         if (!item.roles) return true;
         return item.roles.includes(userRole);
       }),
-    [userRole, canAccessExecutive]
+    [userRole, canAccessExecutive, canCreateUsers]
   );
 
   // Keyboard shortcut: Ctrl/Cmd+K or '/' opens and focuses Quick Jump

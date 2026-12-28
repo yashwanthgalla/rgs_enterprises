@@ -1,11 +1,13 @@
 export interface User {
   id: number;
   isExecutive?: boolean;
+  canManageUsers?: boolean;
   username?: string;
-  email: string;
+  email: string | null;
   fullName: string;
   role: 'ADMIN' | 'MANAGER' | 'VIEWER';
   mustChangePassword?: boolean;
+  createdAt?: string;
 }
 
 export interface AuthResponse {

@@ -265,6 +265,20 @@ export const authApi = {
   }) => api.post('/auth/forgot-password/verify-reset', data).then(unwrap),
 };
 
+export const adminUsersApi = {
+  getAll: () => api.get('/admin/users').then(unwrap<User[]>),
+  create: (data: {
+    username: string;
+    password: string;
+    fullName?: string;
+    email?: string;
+    role?: 'ADMIN' | 'MANAGER' | 'VIEWER';
+  }) => api.post('/admin/users', data).then(unwrap<User>),
+  resetPassword: (id: number, password: string) =>
+    api.post(`/admin/users/${id}/reset-password`, { password }).then(unwrap<User>),
+  delete: (id: number) => api.delete(`/admin/users/${id}`).then(unwrap<{ id: number }>),
+};
+
 export const dashboardApi = {
   getStats: (skipCache = false) => cachedGet('/dashboard/stats', { skipCache }, 15000),
   getReminders: (skipCache = false) => cachedGet('/dashboard/reminders', { skipCache }, 20000),
@@ -635,20 +649,6 @@ export const assetApi = {
     return api.post('/assets', payload).then(unwrap).then(normalizeAsset);
   },
   delete: (id: number | string) => api.delete(`/assets/${id}`).then(unwrap),
-};
-
-export const documentApi = {
-  getAll: (params?: { page?: number; size?: number; godownId?: number }, skipCache = false) =>
-    cachedGet('/documents', { params, skipCache }, 20000),
-  getByGodown: (godownId: number | string, skipCache = false) =>
-    cachedGet(`/documents/godown/${godownId}`, { skipCache }, 20000),
-  getById: (id: number | string, skipCache = false) => cachedGet(`/documents/${id}`, { skipCache }, 20000),
-  upload: (formData: FormData) =>
-    api.post('/documents/upload', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }).then(unwrap),
-  download: (id: number | string) => api.get(`/documents/${id}/download`).then(unwrap),
-  delete: (id: number | string) => api.delete(`/documents/${id}`).then(unwrap),
 };
 
 export const reportApi = {

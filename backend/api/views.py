@@ -24,6 +24,8 @@ from .permissions import (
     IsAdminRole,
     IsManagerOrReadOnly,
     IsAdminOrReadOnly,
+    is_executive_member,
+    is_sai_babu,
 )
 
 from .ownership import owned
@@ -1270,10 +1272,6 @@ def get_next_invoice_number(request, state_input):
         'sequenceNumber': next_seq,
         'nextInvoiceNumber': invoice_number,
     }
-
-
-def is_executive_member(user) -> bool:
-    return user.is_authenticated and user.role.upper() == 'ADMIN' and user.pk in settings.EXECUTIVE_USER_IDS
 
 
 def _to_decimal(val, default='0'):
@@ -2562,4 +2560,131 @@ def send_mailing_view(request):
         "attachmentsCount": len(attachments),
         "timestamp": timezone.now().isoformat()
     }, message="Email Sent")
+
+
+# ============================================================================
+# ADMINISTRATION - USER CREDENTIAL PROVISIONING (SAI BABU P ONLY)
+# ============================================================================
+@api_view(['GET', 'POST'])
+@permission_classes([IsAuthenticated])
+def admin_users_view(request):
+    if not is_sai_babu(request.user):
+        return api_error(
+            "Access restricted to Sai Babu P only.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    if request.method == 'GET':
+        users = AppUser.objects.all().order_by('id')
+        return api_success(AppUserSerializer(users, many=True).data)
+
+    username = str(request.data.get('username') or '').strip()
+    password = str(request.data.get('password') or '')
+    full_name = str(request.data.get('fullName') or request.data.get('full_name') or '').strip() or username
+    email_raw = str(request.data.get('email') or '').strip().lower()
+    email = email_raw or None
+    role = str(request.data.get('role') or 'ADMIN').strip().upper() or 'ADMIN'
+
+    if len(username) < 2:
+        return api_error("Username must be at least 2 characters.")
+    if len(username) > 100:
+        return api_error("Username cannot exceed 100 characters.")
+    if len(full_name) > 150:
+        return api_error("Full name cannot exceed 150 characters.")
+    if not password or len(password) < 6:
+        return api_error("Temporary password must be at least 6 characters.")
+    if len(password.encode('utf-8')) > 72:
+        return api_error("Password cannot exceed 72 bytes.")
+    if role not in {'ADMIN', 'MANAGER', 'VIEWER'}:
+        return api_error("Role must be ADMIN, MANAGER, or VIEWER.")
+
+    if AppUser.objects.filter(Q(username__iexact=username) | Q(email__iexact=username)).exists():
+        return api_error("This username is already taken.")
+
+    if email:
+        try:
+            validate_email(email)
+        except ValidationError:
+            return api_error("Please enter a valid email address.")
+        if AppUser.objects.filter(Q(username__iexact=email) | Q(email__iexact=email)).exists():
+            return api_error("This email address is already registered.")
+
+    password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    created_user = AppUser.objects.create(
+        username=username,
+        password_hash=password_hash,
+        full_name=full_name,
+        role=role,
+        email=email,
+        must_change_password=True,
+    )
+    return api_success(
+        AppUserSerializer(created_user).data,
+        message="User credentials created",
+        status_code=status.HTTP_201_CREATED,
+    )
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def admin_user_reset_password_view(request, pk):
+    if not is_sai_babu(request.user):
+        return api_error(
+            "Access restricted to Sai Babu P only.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    target = AppUser.objects.filter(pk=pk).first()
+    if not target:
+        return api_error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
+    if target.pk == request.user.pk:
+        return api_error("Use Settings to update your own password.")
+
+    password = str(request.data.get('password') or '')
+    if not password or len(password) < 6:
+        return api_error("Temporary password must be at least 6 characters.")
+    if len(password.encode('utf-8')) > 72:
+        return api_error("Password cannot exceed 72 bytes.")
+
+    target.password_hash = bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode()
+    target.must_change_password = True
+    target.updated_at = timezone.now()
+    target.save(update_fields=['password_hash', 'must_change_password', 'updated_at'])
+    PasswordReset.objects.filter(user=target).delete()
+
+    return api_success(AppUserSerializer(target).data, message="Temporary password updated")
+
+
+@api_view(['DELETE'])
+@permission_classes([IsAuthenticated])
+def admin_user_detail_view(request, pk):
+    if not is_sai_babu(request.user):
+        return api_error(
+            "Access restricted to Sai Babu P only.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    target = AppUser.objects.filter(pk=pk).first()
+    if not target:
+        return api_error("User not found.", status_code=status.HTTP_404_NOT_FOUND)
+    if target.pk == request.user.pk or is_sai_babu(target):
+        return api_error("Your administrator account cannot be deleted.")
+
+    has_records = (
+        Godown.objects.filter(owner=target).exists()
+        or Asset.objects.filter(owner=target).exists()
+        or Employee.objects.filter(owner=target).exists()
+        or TaxInvoice.objects.filter(owner=target).exists()
+    )
+    if has_records:
+        return api_error(
+            "This user already owns hubs, staff, assets, or invoices and cannot be deleted."
+        )
+
+    with transaction.atomic():
+        AppSettings.objects.filter(owner=target).delete()
+        PasswordReset.objects.filter(user=target).delete()
+        target.delete()
+
+    return api_success({"id": pk}, message="User account deleted")
 

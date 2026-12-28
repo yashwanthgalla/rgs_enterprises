@@ -57,8 +57,4 @@ export const queryKeys = {
     summary: (year: number) => ['reports', 'summary', year] as const,
     pnl: (year: number) => ['reports', 'pnl', year] as const,
   },
-  documents: {
-    all: ['documents'] as const,
-    list: (filters?: Record<string, any>) => ['documents', 'list', filters || {}] as const,
-  },
 };

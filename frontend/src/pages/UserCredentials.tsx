@@ -1,31 +1,19 @@
-import React, { useMemo, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
 import {
   UserPlus,
-  KeyRound,
   Eye,
   EyeOff,
   Copy,
   Check,
-  RefreshCw,
-  Trash2,
   ShieldCheck,
-  Search,
-  Users,
   Sparkles,
 } from 'lucide-react';
 import { Card } from '../components/ui/Card';
 import { Button } from '../components/ui/Button';
 import { FormField, Input, Select } from '../components/ui/Input';
 import { Badge } from '../components/ui/Badge';
-import { Modal } from '../components/ui/Modal';
-import { ConfirmDialog } from '../components/ui/Dialog';
-import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import { adminUsersApi } from '../services/api';
-import type { User } from '../types';
-
-const USERS_QUERY_KEY = ['admin', 'users'] as const;
 
 function generateTemporaryPassword(length = 10): string {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789';
@@ -41,9 +29,7 @@ function generateTemporaryPassword(length = 10): string {
 }
 
 export const UserCredentials: React.FC = () => {
-  const { user: currentUser } = useAuth();
   const { success, error } = useToast();
-  const queryClient = useQueryClient();
 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
@@ -56,39 +42,8 @@ export const UserCredentials: React.FC = () => {
   const [issuedCreds, setIssuedCreds] = useState<{
     username: string;
     password: string;
-    action: 'created' | 'reset';
   } | null>(null);
   const [copiedCreds, setCopiedCreds] = useState(false);
-
-  const [searchTerm, setSearchTerm] = useState('');
-
-  const [resetTarget, setResetTarget] = useState<User | null>(null);
-  const [resetPassword, setResetPassword] = useState('');
-  const [showResetPassword, setShowResetPassword] = useState(false);
-  const [resetting, setResetting] = useState(false);
-
-  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
-  const [deleting, setDeleting] = useState(false);
-
-  const usersQuery = useQuery({
-    queryKey: USERS_QUERY_KEY,
-    queryFn: () => adminUsersApi.getAll(),
-  });
-
-  const users = useMemo(() => usersQuery.data ?? [], [usersQuery.data]);
-
-  const filteredUsers = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return users;
-    return users.filter((u) => {
-      return (
-        (u.username || '').toLowerCase().includes(q) ||
-        (u.fullName || '').toLowerCase().includes(q) ||
-        (u.email || '').toLowerCase().includes(q) ||
-        (u.role || '').toLowerCase().includes(q)
-      );
-    });
-  }, [users, searchTerm]);
 
   const copyIssuedCredentials = async (creds: { username: string; password: string }) => {
     const text = `Username: ${creds.username}\nTemporary Password: ${creds.password}\nNote: Sign in and set your own password immediately.`;
@@ -127,7 +82,6 @@ export const UserCredentials: React.FC = () => {
       setIssuedCreds({
         username: trimmedUsername,
         password,
-        action: 'created',
       });
       setCopiedCreds(false);
       setUsername('');
@@ -135,69 +89,12 @@ export const UserCredentials: React.FC = () => {
       setFullName('');
       setEmail('');
       setRole('ADMIN');
-      await queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
       success(`Credentials created for ${trimmedUsername}`);
     } catch (err: any) {
       error(err.response?.data?.message || err.message || 'Failed to create user credentials');
     } finally {
       setCreating(false);
     }
-  };
-
-  const openResetModal = (target: User) => {
-    setResetTarget(target);
-    setResetPassword('');
-    setShowResetPassword(false);
-  };
-
-  const handleResetPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!resetTarget) return;
-    if (resetPassword.length < 6) {
-      error('Temporary password must be at least 6 characters');
-      return;
-    }
-
-    setResetting(true);
-    try {
-      await adminUsersApi.resetPassword(resetTarget.id, resetPassword);
-      setIssuedCreds({
-        username: resetTarget.username || resetTarget.fullName,
-        password: resetPassword,
-        action: 'reset',
-      });
-      setCopiedCreds(false);
-      setResetTarget(null);
-      setResetPassword('');
-      await queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
-      success(`Temporary password updated for ${resetTarget.username || resetTarget.fullName}`);
-    } catch (err: any) {
-      error(err.response?.data?.message || err.message || 'Failed to reset password');
-    } finally {
-      setResetting(false);
-    }
-  };
-
-  const handleDeleteUser = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
-    try {
-      await adminUsersApi.delete(deleteTarget.id);
-      setDeleteTarget(null);
-      await queryClient.invalidateQueries({ queryKey: USERS_QUERY_KEY });
-      success('User account removed');
-    } catch (err: any) {
-      error(err.response?.data?.message || err.message || 'Failed to delete user');
-    } finally {
-      setDeleting(false);
-    }
-  };
-
-  const roleBadgeVariant = (userRole: string) => {
-    const normalized = userRole.toUpperCase();
-    if (normalized === 'ADMIN') return 'brand' as const;
-    if (normalized === 'MANAGER') return 'accent' as const;
-    return 'neutral' as const;
   };
 
   return (
@@ -344,7 +241,7 @@ export const UserCredentials: React.FC = () => {
             <div className="space-y-1.5">
               <div className="flex items-center gap-2">
                 <Badge variant="active" dot>
-                  {issuedCreds.action === 'created' ? 'Credentials Ready' : 'Password Reset'}
+                  Credentials Ready
                 </Badge>
                 <span className="text-[13px] font-medium text-text">
                   Share these sign-in details securely with the user
@@ -383,192 +280,6 @@ export const UserCredentials: React.FC = () => {
           </div>
         )}
       </Card>
-
-      <Card className="p-6 lg:p-7">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-5 border-b border-border/80">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-pill bg-surface-sunken text-text flex items-center justify-center shrink-0">
-              <Users className="w-5 h-5" aria-hidden="true" />
-            </div>
-            <div>
-              <h2 className="text-[18px] leading-[26px] font-medium text-text">
-                Existing Accounts ({users.length})
-              </h2>
-              <p className="text-[13px] leading-[18px] text-muted">
-                Issue a fresh temporary password if a user forgets theirs, or remove unused accounts.
-              </p>
-            </div>
-          </div>
-          <div className="relative w-full sm:w-72">
-            <Search
-              className="w-4 h-4 text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              placeholder="Search accounts..."
-              className="pl-10"
-            />
-          </div>
-        </div>
-
-        <div className="mt-4 divide-y divide-border/70">
-          {usersQuery.isLoading ? (
-            <div className="py-10 text-center text-[14px] text-muted">Loading accounts...</div>
-          ) : usersQuery.isError ? (
-            <div className="py-10 text-center text-[14px] text-status-danger">
-              Could not load accounts. Please refresh and try again.
-            </div>
-          ) : filteredUsers.length === 0 ? (
-            <div className="py-10 text-center text-[14px] text-muted">
-              No accounts match your search.
-            </div>
-          ) : (
-            filteredUsers.map((account) => {
-              const isSelf = account.id === currentUser?.id;
-              return (
-                <div
-                  key={account.id}
-                  className="py-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3"
-                >
-                  <div className="flex items-start gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-pill bg-surface-sunken border border-border-ink/60 text-text font-medium text-[14px] flex items-center justify-center shrink-0">
-                      {(account.fullName || account.username || '?').slice(0, 1).toUpperCase()}
-                    </div>
-                    <div className="min-w-0 space-y-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="text-[15px] font-medium text-text truncate">
-                          {account.fullName || account.username}
-                        </span>
-                        <Badge variant={roleBadgeVariant(account.role)} size="sm">
-                          {account.role}
-                        </Badge>
-                        {account.mustChangePassword ? (
-                          <Badge variant="pending" size="sm">
-                            Password Change Pending
-                          </Badge>
-                        ) : (
-                          <Badge variant="active" size="sm">
-                            Active Password Set
-                          </Badge>
-                        )}
-                        {isSelf && (
-                          <Badge variant="neutral" size="sm">
-                            You
-                          </Badge>
-                        )}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[13px] text-muted">
-                        <span>Username: {account.username || '—'}</span>
-                        <span>Email: {account.email || 'Not set'}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {!isSelf && (
-                    <div className="flex items-center gap-2 shrink-0 pl-13 md:pl-0">
-                      <Button
-                        type="button"
-                        variant="secondary"
-                        size="sm"
-                        onClick={() => openResetModal(account)}
-                        icon={<KeyRound className="w-3.5 h-3.5" aria-hidden="true" />}
-                      >
-                        Reset Password
-                      </Button>
-                      {!account.canManageUsers && (
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setDeleteTarget(account)}
-                          icon={<Trash2 className="w-3.5 h-3.5" aria-hidden="true" />}
-                        >
-                          Delete
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Card>
-
-      <Modal
-        isOpen={Boolean(resetTarget)}
-        onClose={() => setResetTarget(null)}
-        title={`Reset Password — ${resetTarget?.username || resetTarget?.fullName || ''}`}
-        description="Set a temporary password. The user will be asked to choose their own password on next login."
-        maxWidth="sm"
-      >
-        <form onSubmit={handleResetPassword} className="space-y-5">
-          <FormField
-            label="New Temporary Password"
-            htmlFor="reset-temp-password"
-            required
-            hint="Minimum 6 characters."
-          >
-            <div className="relative">
-              <Input
-                id="reset-temp-password"
-                type={showResetPassword ? 'text' : 'password'}
-                value={resetPassword}
-                onChange={(e) => setResetPassword(e.target.value)}
-                placeholder="Enter temporary password"
-                autoComplete="new-password"
-                className="pr-11"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowResetPassword((prev) => !prev)}
-                aria-label={showResetPassword ? 'Hide password' : 'Show password'}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-pill inline-flex items-center justify-center text-muted hover:text-text hover:bg-surface-sunken transition-colors"
-              >
-                {showResetPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </FormField>
-
-          <div className="flex items-center justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setResetPassword(generateTemporaryPassword());
-                setShowResetPassword(true);
-              }}
-              icon={<RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />}
-            >
-              Generate
-            </Button>
-            <div className="flex items-center gap-2">
-              <Button type="button" variant="secondary" onClick={() => setResetTarget(null)}>
-                Cancel
-              </Button>
-              <Button type="submit" variant="primary" loading={resetting}>
-                Save Temporary Password
-              </Button>
-            </div>
-          </div>
-        </form>
-      </Modal>
-
-      <ConfirmDialog
-        isOpen={Boolean(deleteTarget)}
-        onClose={() => setDeleteTarget(null)}
-        onConfirm={handleDeleteUser}
-        loading={deleting}
-        title="Delete User Account"
-        description={`Remove "${deleteTarget?.username || deleteTarget?.fullName || ''}"? Unused accounts with no workspace hubs, staff, assets, or invoices will be permanently removed.`}
-        confirmLabel="Delete Account"
-        variant="destructive"
-      />
     </div>
   );
 };

@@ -8,7 +8,7 @@ const getBaseUrl = (): string => {
     if (typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
       envUrl = 'http://localhost:8000/api/v1';
     } else {
-      envUrl = 'https://rgsenterprises-backend-two.vercel.app/api/v1';
+      envUrl = 'https://rgs-enterprises.vercel.app/api/v1';
     }
   }
   envUrl = envUrl.replace(/\/+$/, '');
@@ -277,6 +277,33 @@ export const adminUsersApi = {
   resetPassword: (id: number, password: string) =>
     api.post(`/admin/users/${id}/reset-password`, { password }).then(unwrap<User>),
   delete: (id: number) => api.delete(`/admin/users/${id}`).then(unwrap<{ id: number }>),
+  getActivityLogs: (params?: {
+    userId?: string;
+    entityType?: string;
+    action?: string;
+    search?: string;
+    limit?: number;
+  }) =>
+    api
+      .get('/admin/activity-logs', { params })
+      .then(
+        unwrap<
+          Array<{
+            id: number;
+            actorId: number | null;
+            actorUsername: string;
+            actorName: string;
+            actorRole: string;
+            action: string;
+            entityType: string;
+            entityId: string | null;
+            entityLabel: string | null;
+            summary: string;
+            details: Record<string, unknown>;
+            createdAt: string | null;
+          }>
+        >
+      ),
 };
 
 export const dashboardApi = {

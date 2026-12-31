@@ -334,3 +334,41 @@ class PrivateWorkspaceTests(TestCase):
             )
             self.assertEqual(res.status_code, 200, res.content)
         self.assertEqual(send_mail.call_count, 2)
+
+    def test_activity_logs_visible_only_to_sai_babu_and_isolated(self):
+        AppUser.objects.create(
+            username='Sai Babu P',
+            full_name='Sai Babu P',
+            email='rgsenterprise2026@gmail.com',
+            role='ADMIN',
+            must_change_password=False,
+            password_hash=bcrypt.hashpw(b'Local-Test-Only', bcrypt.gensalt(4)).decode(),
+        )
+        sai = self.login('Sai Babu P')
+        viewer = self.login('viewer')
+
+        self.create(self.b, 'hubs', {
+            'name': 'Bob Secret Hub',
+            'currentTenant': 'Tenant X',
+            'city': 'Vijayawada',
+            'state': 'Andhra Pradesh',
+            'monthlyRent': 500,
+            'cctvPassword': 'never-log-this-password',
+        })
+
+        # Bob's hub must NOT appear in Sai Babu's own workspace or dashboard.
+        self.assertEqual(self.read(sai, 'hubs/all'), [])
+        stats = self.read(sai, 'dashboard/stats')
+        self.assertEqual(stats.get('totalGodowns', stats.get('totalHubs', 0)), 0)
+
+        # Only Sai Babu P can read activity logs.
+        for other in (self.a, self.b, viewer):
+            self.assertEqual(other.get('/api/v1/admin/activity-logs').status_code, 403)
+
+        logs = self.read(sai, 'admin/activity-logs?search=Bob+Secret+Hub')
+        self.assertGreaterEqual(len(logs), 1)
+        entry = logs[0]
+        self.assertEqual(entry['action'], 'CREATE')
+        self.assertEqual(entry['entityType'], 'hub')
+        self.assertEqual(entry['actorUsername'], 'bob')
+        self.assertNotIn('never-log-this-password', str(entry))

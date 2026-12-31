@@ -382,3 +382,25 @@ class PasswordReset(models.Model):
     class Meta:
         managed = False
         db_table = 'account_password_resets'
+
+
+class ActivityLog(models.Model):
+    id = models.BigAutoField(primary_key=True)
+    actor_id = models.BigIntegerField(blank=True, null=True)
+    actor_username = models.CharField(max_length=150, default='')
+    actor_name = models.CharField(max_length=200, default='')
+    actor_role = models.CharField(max_length=50, default='')
+    action = models.CharField(max_length=40)
+    entity_type = models.CharField(max_length=60)
+    entity_id = models.CharField(max_length=100, blank=True, null=True)
+    entity_label = models.CharField(max_length=255, blank=True, null=True)
+    summary = models.TextField()
+    details = models.JSONField(default=dict, blank=True, null=True)
+    created_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        managed = False
+        db_table = 'activity_logs'
+
+    def __str__(self):
+        return f"[{self.action}] {self.actor_name or self.actor_username}: {self.summary}"

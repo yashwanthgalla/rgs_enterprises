@@ -31,9 +31,10 @@ from .permissions import (
 from .ownership import owned
 from .models import (
     AppUser, PasswordReset, Godown, RentEntry, Expense, Employee,
-    SalaryPayment, Asset, AppSettings,
+    SalaryPayment, Asset, AppSettings, ActivityLog,
     HubBroadband, FinanceTotalRevenue, FinanceRent, TaxInvoice
 )
+from .audit import record_activity
 from .serializers import (
     AppUserSerializer, GodownSerializer, RentEntrySerializer,
     ExpenseSerializer, EmployeeSerializer, SalaryPaymentSerializer,
@@ -48,10 +49,151 @@ from .email_service import (
 )
 
 
+_MUTATION_SKIP_SUBSTRINGS = (
+    '/auth/login',
+    '/auth/forgot-password',
+    '/cctv/reveal',
+    '/admin/activity-logs',
+)
+
+
+def _infer_entity_type(path: str) -> str:
+    p = (path or '').lower()
+    if '/admin/users' in p:
+        return 'user'
+    if '/auth/profile' in p:
+        return 'profile'
+    if '/tax-invoices' in p or '/invoice' in p:
+        return 'invoice'
+    if '/finance/total-revenue' in p:
+        return 'revenue'
+    if '/finance/rent' in p or '/rent-entries' in p:
+        return 'rent'
+    if '/hub-broadband' in p:
+        return 'broadband'
+    if '/expenses' in p:
+        return 'expense'
+    if '/salary-payments' in p:
+        return 'salary'
+    if '/employees' in p:
+        return 'employee'
+    if '/assets' in p:
+        return 'asset'
+    if '/settings' in p:
+        return 'settings'
+    if '/mailing' in p:
+        return 'mailing'
+    if '/hubs' in p or '/godowns' in p:
+        return 'hub'
+    return 'workspace'
+
+
+def _infer_action(method: str, path: str) -> str:
+    p = (path or '').lower()
+    if '/restore' in p:
+        return 'RESTORE'
+    if '/pay' in p:
+        return 'PAYMENT'
+    if 'reset-password' in p:
+        return 'RESET_PASSWORD'
+    if '/mailing/send' in p:
+        return 'SEND_MAIL'
+    if method == 'POST':
+        return 'CREATE'
+    if method in ('PUT', 'PATCH'):
+        return 'UPDATE'
+    if method == 'DELETE':
+        return 'DELETE'
+    return method
+
+
+def _log_request_mutation(request, response):
+    method = request.method.upper()
+    if method not in ('POST', 'PUT', 'PATCH', 'DELETE'):
+        return
+    if not (200 <= getattr(response, 'status_code', 500) < 300):
+        return
+    path = request.path or ''
+    if any(skip in path for skip in _MUTATION_SKIP_SUBSTRINGS):
+        return
+    user = getattr(request, 'user', None)
+    if not user or not getattr(user, 'is_authenticated', False):
+        return
+
+    action = _infer_action(method, path)
+    entity_type = _infer_entity_type(path)
+    resp_data = getattr(response, 'data', None)
+    payload = resp_data.get('data') if isinstance(resp_data, dict) else None
+    msg = resp_data.get('message', '') if isinstance(resp_data, dict) else ''
+
+    entity_id = None
+    entity_label = ''
+    if isinstance(payload, dict):
+        entity_id = payload.get('id')
+        entity_label = str(
+            payload.get('erpName')
+            or payload.get('name')
+            or payload.get('invoiceNumber')
+            or payload.get('fullName')
+            or payload.get('title')
+            or payload.get('username')
+            or payload.get('period')
+            or payload.get('financialYear')
+            or payload.get('subject')
+            or payload.get('companyName')
+            or ''
+        )
+    if not entity_label and isinstance(request.data, dict):
+        entity_label = str(
+            request.data.get('erpName')
+            or request.data.get('name')
+            or request.data.get('invoiceNumber')
+            or request.data.get('fullName')
+            or request.data.get('title')
+            or request.data.get('username')
+            or request.data.get('subject')
+            or ''
+        )
+
+    verb_map = {
+        'CREATE': 'Created',
+        'UPDATE': 'Updated',
+        'DELETE': 'Deleted',
+        'RESTORE': 'Restored',
+        'PAYMENT': 'Recorded payment for',
+        'RESET_PASSWORD': 'Reset temporary password for',
+        'SEND_MAIL': 'Sent email',
+    }
+    verb = verb_map.get(action, action.title())
+    target_desc = f"{entity_type} '{entity_label}'" if entity_label else entity_type
+    summary = f"{verb} {target_desc}"
+    if msg and msg not in ('Success', 'OK') and not entity_label:
+        summary = f"{verb} {entity_type}: {msg}"
+
+    details = request.data if isinstance(request.data, dict) else {}
+    record_activity(
+        user=user,
+        action=action,
+        entity_type=entity_type,
+        summary=summary,
+        entity_id=entity_id,
+        entity_label=entity_label,
+        details=details,
+    )
+
+
 def api_view(methods):
     # Always resolve an auth_users identity, even under another DRF configuration.
+    from functools import wraps
+
     def decorate(view):
-        return drf_api_view(methods)(authentication_classes([JWTAuthentication])(view))
+        @wraps(view)
+        def wrapped(request, *args, **kwargs):
+            response = view(request, *args, **kwargs)
+            _log_request_mutation(request, response)
+            return response
+
+        return drf_api_view(methods)(authentication_classes([JWTAuthentication])(wrapped))
     return decorate
 
 
@@ -2687,4 +2829,59 @@ def admin_user_detail_view(request, pk):
         target.delete()
 
     return api_success({"id": pk}, message="User account deleted")
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def admin_activity_logs_view(request):
+    if not is_sai_babu(request.user):
+        return api_error(
+            "Access restricted to Sai Babu P only.",
+            status_code=status.HTTP_403_FORBIDDEN,
+        )
+
+    qs = ActivityLog.objects.all().order_by('-created_at', '-id')
+    user_id = request.GET.get('userId')
+    entity_type = (request.GET.get('entityType') or '').strip().lower()
+    action = (request.GET.get('action') or '').strip().upper()
+    search = (request.GET.get('search') or '').strip()
+
+    if user_id and user_id.isdigit():
+        qs = qs.filter(actor_id=int(user_id))
+    if entity_type and entity_type != 'all':
+        qs = qs.filter(entity_type=entity_type)
+    if action and action != 'ALL':
+        qs = qs.filter(action=action)
+    if search:
+        qs = qs.filter(
+            Q(actor_name__icontains=search)
+            | Q(actor_username__icontains=search)
+            | Q(summary__icontains=search)
+            | Q(entity_label__icontains=search)
+            | Q(entity_type__icontains=search)
+        )
+
+    try:
+        limit = min(max(int(request.GET.get('limit', 150)), 1), 500)
+    except (TypeError, ValueError):
+        limit = 150
+
+    items = [
+        {
+            'id': row.id,
+            'actorId': row.actor_id,
+            'actorUsername': row.actor_username,
+            'actorName': row.actor_name,
+            'actorRole': row.actor_role,
+            'action': row.action,
+            'entityType': row.entity_type,
+            'entityId': row.entity_id,
+            'entityLabel': row.entity_label,
+            'summary': row.summary,
+            'details': row.details or {},
+            'createdAt': row.created_at.isoformat() if row.created_at else None,
+        }
+        for row in qs[:limit]
+    ]
+    return api_success(items)
 

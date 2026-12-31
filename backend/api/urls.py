@@ -139,5 +139,7 @@ urlpatterns = [
     path('admin/users/<int:pk>/', views.admin_user_detail_view, name='admin_user_detail_slash'),
     path('admin/users/<int:pk>/reset-password', views.admin_user_reset_password_view, name='admin_user_reset_password'),
     path('admin/users/<int:pk>/reset-password/', views.admin_user_reset_password_view, name='admin_user_reset_password_slash'),
+    path('admin/activity-logs', views.admin_activity_logs_view, name='admin_activity_logs'),
+    path('admin/activity-logs/', views.admin_activity_logs_view, name='admin_activity_logs_slash'),
 ]
 

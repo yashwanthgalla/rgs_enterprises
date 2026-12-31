@@ -26,6 +26,7 @@ import {
   CornerDownLeft,
   Building2,
   UserPlus,
+  Activity,
 } from 'lucide-react';
 
 import {
@@ -76,6 +77,7 @@ const chunkPrefetchers: Record<string, () => Promise<unknown>> = {
   '/invoice': () => import('../pages/Invoice'),
   '/mailing': () => import('../pages/Mailing'),
   '/administration/users': () => import('../pages/UserCredentials'),
+  '/administration/activity': () => import('../pages/ActivityLog'),
   '/settings': () => import('../pages/Settings'),
 };
 
@@ -308,6 +310,15 @@ const ALL_NAV_ITEMS: NavItemConfig[] = [
     roles: ['ADMIN'],
     saiBabuOnly: true,
     keywords: 'create user username password credentials access accounts',
+  },
+  {
+    domain: 'system',
+    label: 'Activity Log',
+    path: '/administration/activity',
+    icon: Activity,
+    roles: ['ADMIN'],
+    saiBabuOnly: true,
+    keywords: 'audit changes history logs track users activity',
   },
   {
     domain: 'system',

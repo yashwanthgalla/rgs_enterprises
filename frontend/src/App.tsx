@@ -23,6 +23,9 @@ const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m
 const UserCredentials = lazy(() =>
   import('./pages/UserCredentials').then((m) => ({ default: m.UserCredentials }))
 );
+const ActivityLog = lazy(() =>
+  import('./pages/ActivityLog').then((m) => ({ default: m.ActivityLog }))
+);
 const Mailing = lazy(() => import('./pages/Mailing').then((m) => ({ default: m.Mailing })));
 const Invoice = lazy(() => import('./pages/Invoice').then((m) => ({ default: m.Invoice })));
 
@@ -143,6 +146,14 @@ export const App: React.FC = () => {
                       element={
                         <RoleGuard allowedRoles={['ADMIN']} saiBabuOnly>
                           <UserCredentials />
+                        </RoleGuard>
+                      }
+                    />
+                    <Route
+                      path="administration/activity"
+                      element={
+                        <RoleGuard allowedRoles={['ADMIN']} saiBabuOnly>
+                          <ActivityLog />
                         </RoleGuard>
                       }
                     />

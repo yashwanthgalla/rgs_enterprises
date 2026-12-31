@@ -314,16 +314,7 @@ export const Invoice: React.FC = () => {
     const matchingHub = hubs.find(
       (h) => normalizeInvoiceStateCode(h.state) === newStateCode
     );
-    let nextNum = nextNumbersByState[newStateCode];
-    try {
-      const res = await financeApi.getNextInvoiceNumber(newStateCode);
-      if (res?.nextInvoiceNumber) {
-        nextNum = res.nextInvoiceNumber;
-        setNextNumbersByState((prev) => ({ ...prev, [newStateCode]: nextNum }));
-      }
-    } catch {
-      // keep locally known next number
-    }
+    const localNextNum = nextNumbersByState[newStateCode];
 
     setFormData((prev) => {
       const hubName = matchingHub ? matchingHub.erpName || matchingHub.name : '';
@@ -338,7 +329,7 @@ export const Invoice: React.FC = () => {
         stateCode: newStateCode,
         hubId,
         hubName,
-        invoiceNumber: editingId ? prev.invoiceNumber : nextNum,
+        invoiceNumber: editingId ? prev.invoiceNumber : localNextNum,
         notes: tpl.defaultNotes,
         hsnCode: tpl.defaultHsnCode,
         billedToName: tpl.billedToName,
@@ -362,6 +353,21 @@ export const Invoice: React.FC = () => {
       };
       return taxManualOverride ? updated : applyCalculatedTaxes(updated);
     });
+
+    try {
+      const res = await financeApi.getNextInvoiceNumber(newStateCode);
+      if (res?.nextInvoiceNumber) {
+        const nextNum = res.nextInvoiceNumber;
+        setNextNumbersByState((prev) => ({ ...prev, [newStateCode]: nextNum }));
+        if (!editingId) {
+          setFormData((prev) =>
+            prev.stateCode === newStateCode ? { ...prev, invoiceNumber: nextNum } : prev
+          );
+        }
+      }
+    } catch {
+      // keep locally known next number
+    }
   };
 
   const handleHubChange = (selectedHubId: string) => {

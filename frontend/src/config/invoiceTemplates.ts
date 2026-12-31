@@ -86,7 +86,7 @@ export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTe
     baselineSeq: 48,
     billedToName: 'Flipkart India Private Limited',
     billedToAddress:
-      'Building No./Flat No.: Survey No- 62/2b 62/3b-1 73/1\nRoad/Street: Vedurupavuluru\nCity/Town/Village: Ganavaram Mnadal, Vijaywada\nDistrict: Krishna\nState: Andhra Pradesh',
+      'Building No./Flat No.: Survey No- 62/2b 62/3b-1 73/1\nRoad/Street: Vedurupavuluru\nCity/Town/Village: Ganavaram Mandal, Vijayawada\nDistrict: Krishna\nState: Andhra Pradesh',
     billedToState: 'Andhra Pradesh',
     billedToPincode: '521107',
     billedToGstin: '37AABCF8078M1Z0',

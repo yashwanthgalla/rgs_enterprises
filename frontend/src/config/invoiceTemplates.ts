@@ -19,6 +19,10 @@ export interface StateInvoiceTemplate {
   defaultInvoiceFor: string;
   defaultHsnCode: string;
   defaultNotes: string;
+  panNumber?: string;
+  bankName?: string;
+  bankAccount?: string;
+  ifscCode?: string;
 }
 
 export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTemplate> = {
@@ -69,18 +73,24 @@ export const INVOICE_STATE_TEMPLATES: Record<TaxInvoiceStateCode, StateInvoiceTe
     sampleReference: 'RGSAP0048',
     baselineSeq: 48,
     billedToName: '',
-    billedToAddress: '',
+    billedToAddress:
+      'Building No./Flat No.: Survey No- 62/2b 62/3b-1 73/1\nRoad/Street: Vedurupavuluru\nCity/Town/Village: Ganavaram Mnadal, Vijaywada\nDistrict: Krishna\nState: Andhra Pradesh',
     billedToState: 'Andhra Pradesh',
-    billedToPincode: '',
-    billedToGstin: '',
+    billedToPincode: '521107',
+    billedToGstin: '37AABCF8078M1Z0',
     vendorName: 'RGS Enterprises',
-    vendorAddress: '',
+    vendorAddress:
+      'House No.: 1-33-177\nArea: Sai mandir Bypass Area – KPL\nRoad: Saimandir Bypass Road\nRevenue Ward: 1-33\nVTC: Kondapalle\nP.O.: Kandapalli\nDistrict: N. T. R.\nState: Andhra Pradesh',
     vendorState: 'Andhra Pradesh',
-    vendorPincode: '',
-    vendorGstin: '',
+    vendorPincode: '521228',
+    vendorGstin: '37FLAPS7309C1Z2',
     defaultInvoiceFor: 'OSH',
     defaultHsnCode: '998599',
     defaultNotes: 'Warehouse maintenance charges',
+    panNumber: 'FLAPS7309C',
+    bankName: 'CANARA BANK',
+    bankAccount: '120042240312',
+    ifscCode: 'CNRB0008642',
   },
 };
 
